@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -27,6 +28,7 @@ class SettingsRepository(private val context: Context) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val HIGH_CONTRAST = booleanPreferencesKey("high_contrast")
         val COMPACT = booleanPreferencesKey("compact")
+        val LAST_YTDLP_UPDATE = longPreferencesKey("last_ytdlp_update")
     }
 
     val engine: Flow<Engine> = context.dataStore.data.map {
@@ -43,6 +45,7 @@ class SettingsRepository(private val context: Context) {
     }
     val highContrast: Flow<Boolean> = context.dataStore.data.map { it[Keys.HIGH_CONTRAST] ?: false }
     val compact: Flow<Boolean> = context.dataStore.data.map { it[Keys.COMPACT] ?: false }
+    val lastYtDlpUpdate: Flow<Long> = context.dataStore.data.map { it[Keys.LAST_YTDLP_UPDATE] ?: 0L }
 
     suspend fun setEngine(value: Engine) =
         context.dataStore.edit { it[Keys.ENGINE] = value.name }
@@ -66,6 +69,9 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setHighContrast(value: Boolean) =
         context.dataStore.edit { it[Keys.HIGH_CONTRAST] = value }
+
+    suspend fun setLastYtDlpUpdate(value: Long) =
+        context.dataStore.edit { it[Keys.LAST_YTDLP_UPDATE] = value }
 
     suspend fun setCompact(value: Boolean) =
         context.dataStore.edit { it[Keys.COMPACT] = value }

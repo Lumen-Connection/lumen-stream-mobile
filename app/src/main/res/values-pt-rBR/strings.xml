@@ -108,4 +108,6 @@
     <string name="err_404">Conteúdo não encontrado (404).</string>
     <string name="err_network">Falha de conexão. Verifique sua internet.</string>
     <string name="err_generic">Falha no download: %1$s</string>
+    <string name="ytdlp_init_failed_title">O yt-dlp não iniciou</string>
+    <string name="ytdlp_init_failed_body">Links do YouTube seguem funcionando pelo NewPipe, mas MP3/Opus, melhor qualidade, 720p, legendas e playlists precisam do yt-dlp.</string>
 </resources>

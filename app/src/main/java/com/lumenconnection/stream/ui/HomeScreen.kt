@@ -33,6 +33,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.lumenconnection.stream.Graph
+import com.lumenconnection.stream.LumenApp
 import com.lumenconnection.stream.R
 import com.lumenconnection.stream.download.DownloadService
 import com.lumenconnection.stream.extractor.DownloadFormat
@@ -51,6 +52,8 @@ fun HomeScreen(onOpenQueue: () -> Unit) {
     var clipboardSuggestion by remember { mutableStateOf<String?>(null) }
 
     val downloads by Graph.db.downloadDao().observeAll().collectAsState(initial = emptyList())
+    val app = context.applicationContext as LumenApp
+    val ytDlpInitError by app.ytDlpInitError.collectAsState()
 
     LaunchedEffect(Unit) {
         val clip = clipboard.getText()?.text?.trim()
@@ -86,6 +89,19 @@ fun HomeScreen(onOpenQueue: () -> Unit) {
             subtitle = stringResource(R.string.home_subtitle),
         )
         Spacer(Modifier.height(20.dp))
+
+        ytDlpInitError?.let { error ->
+            LumenCard {
+                SectionLabel(stringResource(R.string.ytdlp_init_failed_title))
+                Spacer(Modifier.height(6.dp))
+                Text(stringResource(R.string.ytdlp_init_failed_body), color = c.textMuted, fontSize = 13.sp)
+                Spacer(Modifier.height(4.dp))
+                Text(error, color = c.textMuted, fontSize = 12.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(10.dp))
+                AccentButton(text = stringResource(R.string.action_retry), onClick = { app.initYtDlp() })
+            }
+            Spacer(Modifier.height(14.dp))
+        }
 
         LumenCard {
             SectionLabel(stringResource(R.string.home_quick))
