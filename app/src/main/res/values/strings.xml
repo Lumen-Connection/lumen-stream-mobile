@@ -126,4 +126,6 @@
     <string name="err_404">Content not found (404).</string>
     <string name="err_network">Connection failed. Check your internet.</string>
     <string name="err_generic">Download failed: %1$s</string>
+    <string name="ytdlp_init_failed_title">yt-dlp failed to start</string>
+    <string name="ytdlp_init_failed_body">YouTube links still work through NewPipe, but MP3/Opus, best quality, 720p, subtitles and playlists need yt-dlp.</string>
 </resources>

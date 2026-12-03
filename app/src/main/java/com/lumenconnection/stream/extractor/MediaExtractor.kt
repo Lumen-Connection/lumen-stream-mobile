@@ -10,9 +10,14 @@ enum class DownloadFormat {
     val isAudio: Boolean
         get() = this == AUDIO_BEST || this == AUDIO_MP3 || this == AUDIO_OPUS
 
-    /** Formatos que exigem ffmpeg (conversão/merge) só funcionam via yt-dlp. */
+    /**
+     * Formatos que exigem ffmpeg (conversão/merge) só funcionam via yt-dlp.
+     * VIDEO_720 também: o NewPipe só entrega streams muxados, e o YouTube só
+     * oferece muxado até 360p — o "720p" saía em 360p. 720p real exige juntar
+     * vídeo + áudio separados, o que o yt-dlp faz com o ffmpeg embarcado.
+     */
     val needsYtDlp: Boolean
-        get() = this == AUDIO_MP3 || this == AUDIO_OPUS || this == VIDEO_BEST
+        get() = this == AUDIO_MP3 || this == AUDIO_OPUS || this == VIDEO_BEST || this == VIDEO_720
 }
 
 /** Resultado da extração via NewPipe: URLs diretas para download HTTP. */
