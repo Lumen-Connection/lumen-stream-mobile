@@ -14,6 +14,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import com.lumenconnection.stream.download.DownloadService
+import kotlinx.coroutines.launch
 import com.lumenconnection.stream.config.ThemeMode
 import com.lumenconnection.stream.ui.AppNav
 import com.lumenconnection.stream.ui.theme.LumenTheme
@@ -26,6 +29,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         requestNeededPermissions()
         sharedUrl = intent?.getStringExtra(EXTRA_SHARED_URL)
+        // Só na criação "fria": numa recriação (rotação) a fila já está rodando.
+        if (savedInstanceState == null) {
+            lifecycleScope.launch { DownloadService.resumeInterrupted(applicationContext) }
+        }
 
         setContent {
             val themeMode by Graph.settings.themeMode.collectAsState(initial = ThemeMode.SYSTEM)
