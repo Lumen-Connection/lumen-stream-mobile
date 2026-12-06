@@ -29,6 +29,9 @@ class SettingsRepository(private val context: Context) {
         val HIGH_CONTRAST = booleanPreferencesKey("high_contrast")
         val COMPACT = booleanPreferencesKey("compact")
         val LAST_YTDLP_UPDATE = longPreferencesKey("last_ytdlp_update")
+        val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
+        val LAST_APP_UPDATE_CHECK = longPreferencesKey("last_app_update_check")
+        val SKIPPED_VERSION = stringPreferencesKey("skipped_version")
     }
 
     val engine: Flow<Engine> = context.dataStore.data.map {
@@ -46,6 +49,9 @@ class SettingsRepository(private val context: Context) {
     val highContrast: Flow<Boolean> = context.dataStore.data.map { it[Keys.HIGH_CONTRAST] ?: false }
     val compact: Flow<Boolean> = context.dataStore.data.map { it[Keys.COMPACT] ?: false }
     val lastYtDlpUpdate: Flow<Long> = context.dataStore.data.map { it[Keys.LAST_YTDLP_UPDATE] ?: 0L }
+    val autoCheckUpdates: Flow<Boolean> = context.dataStore.data.map { it[Keys.AUTO_CHECK_UPDATES] ?: true }
+    val lastAppUpdateCheck: Flow<Long> = context.dataStore.data.map { it[Keys.LAST_APP_UPDATE_CHECK] ?: 0L }
+    val skippedVersion: Flow<String> = context.dataStore.data.map { it[Keys.SKIPPED_VERSION].orEmpty() }
 
     suspend fun setEngine(value: Engine) =
         context.dataStore.edit { it[Keys.ENGINE] = value.name }
@@ -69,6 +75,15 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setHighContrast(value: Boolean) =
         context.dataStore.edit { it[Keys.HIGH_CONTRAST] = value }
+
+    suspend fun setAutoCheckUpdates(value: Boolean) =
+        context.dataStore.edit { it[Keys.AUTO_CHECK_UPDATES] = value }
+
+    suspend fun setLastAppUpdateCheck(value: Long) =
+        context.dataStore.edit { it[Keys.LAST_APP_UPDATE_CHECK] = value }
+
+    suspend fun setSkippedVersion(value: String) =
+        context.dataStore.edit { it[Keys.SKIPPED_VERSION] = value }
 
     suspend fun setLastYtDlpUpdate(value: Long) =
         context.dataStore.edit { it[Keys.LAST_YTDLP_UPDATE] = value }

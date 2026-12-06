@@ -90,6 +90,8 @@ fun HomeScreen(onOpenQueue: () -> Unit) {
         )
         Spacer(Modifier.height(20.dp))
 
+        UpdateBanner()
+
         ytDlpInitError?.let { error ->
             LumenCard {
                 SectionLabel(stringResource(R.string.ytdlp_init_failed_title))
