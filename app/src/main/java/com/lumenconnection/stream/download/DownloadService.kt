@@ -166,12 +166,14 @@ class DownloadService : Service() {
         val tempDir = File(cacheDir, "np").apply { mkdirs() }
         val tempFile = File(tempDir, "${task.id}-$safeTitle.$ext")
 
+        val throttle = ProgressThrottle()
         HttpDownloader.download(
             url = streamUrl,
             dest = tempFile,
             rateLimitKbps = rateLimit,
             isCancelled = { task.id in cancelledIds },
         ) { progress ->
+            if (!throttle.shouldEmit(progress)) return@download
             runBlocking { dao.setProgress(task.id, progress, DownloadStatus.RUNNING, "newpipe", info.title) }
             notifyProgress(info.title, progress)
         }
@@ -204,16 +206,25 @@ class DownloadService : Service() {
         customTree: String?,
     ) {
         val app = application as LumenApp
-        if (!app.ytDlpReady) throw IllegalStateException("yt-dlp not initialized yet")
+        if (!app.ytDlpReady) {
+            val initError = app.ytDlpInitError.value
+            throw IllegalStateException(
+                if (initError != null) "yt-dlp failed to initialize: $initError"
+                else "yt-dlp not initialized yet"
+            )
+        }
 
         val dao = Graph.db.downloadDao()
         dao.setProgress(task.id, 0f, DownloadStatus.RUNNING, "yt-dlp", task.title)
 
         val destDir = File(cacheDir, "ytdlp/${task.id}")
         try {
+            val throttle = ProgressThrottle()
             val onProgress: (Float) -> Unit = { progress ->
-                runBlocking { dao.setProgress(task.id, progress, DownloadStatus.RUNNING, "yt-dlp", task.title) }
-                notifyProgress(task.title ?: task.url, progress)
+                if (throttle.shouldEmit(progress)) {
+                    runBlocking { dao.setProgress(task.id, progress, DownloadStatus.RUNNING, "yt-dlp", task.title) }
+                    notifyProgress(task.title ?: task.url, progress)
+                }
             }
             val options = YtDlpEngine.Options(format, rateLimit, subtitles, playlist)
             val files = try {
@@ -273,6 +284,36 @@ class DownloadService : Service() {
             .build()
     }
 
+    /**
+     * Limita escritas no banco + notificações de progresso: antes cada tick do
+     * downloader virava um UPDATE no Room e um notify() — centenas por segundo
+     * em conexões rápidas. Emite no máximo a cada [MIN_INTERVAL_MS] ou a cada
+     * 1 ponto percentual, e sempre ao chegar em 100%.
+     */
+    internal class ProgressThrottle(private val clock: () -> Long = System::currentTimeMillis) {
+        private var lastAt = Long.MIN_VALUE / 2
+        private var lastPercent = -1
+
+        fun shouldEmit(progress: Float): Boolean {
+            val now = clock()
+            // Ponto percentual inteiro (arredondado): evita que 0.11f - 0.10f
+            // (= 0.00999…) deixe de contar como 1%.
+            val percent = Math.round(progress * 100f)
+            val emit = progress >= 1f ||
+                percent > lastPercent ||
+                now - lastAt >= MIN_INTERVAL_MS
+            if (emit) {
+                lastAt = now
+                lastPercent = percent
+            }
+            return emit
+        }
+
+        companion object {
+            const val MIN_INTERVAL_MS = 500L
+        }
+    }
+
     companion object {
         private const val TAG = "DownloadService"
         private const val NOTIF_ID = 1001
@@ -283,6 +324,18 @@ class DownloadService : Service() {
         suspend fun enqueue(context: Context, url: String, format: DownloadFormat) {
             Graph.db.downloadDao().insert(DownloadTask(url = url.trim(), format = format.name))
             context.startForegroundService(Intent(context, DownloadService::class.java))
+        }
+
+        /**
+         * Re-enfileira o que foi interrompido pela morte do processo e retoma a
+         * fila se houver algo pendente. Chamado ao abrir o app.
+         */
+        suspend fun resumeInterrupted(context: Context) {
+            val dao = Graph.db.downloadDao()
+            dao.requeueInterrupted()
+            if (dao.countQueued() > 0) {
+                context.startForegroundService(Intent(context, DownloadService::class.java))
+            }
         }
 
         fun cancel(context: Context, taskId: Long) {

@@ -58,6 +58,17 @@ interface DownloadDao {
     @Query("UPDATE downloads SET progress = :progress, status = :status, engine = :engine, title = :title WHERE id = :id")
     suspend fun setProgress(id: Long, progress: Float, status: String, engine: String?, title: String?)
 
+    /**
+     * Tarefas que estavam em andamento quando o processo morreu (sistema matou
+     * o app, reboot) voltam para a fila — senão ficavam em RUNNING para sempre,
+     * já que [nextQueued] só pega QUEUED. Retorna quantas foram re-enfileiradas.
+     */
+    @Query("UPDATE downloads SET status = 'QUEUED', progress = 0 WHERE status IN ('RUNNING','PROCESSING')")
+    suspend fun requeueInterrupted(): Int
+
+    @Query("SELECT COUNT(*) FROM downloads WHERE status = 'QUEUED'")
+    suspend fun countQueued(): Int
+
     @Query("DELETE FROM downloads WHERE status IN ('DONE','FAILED','CANCELLED')")
     suspend fun clearFinished()
 }

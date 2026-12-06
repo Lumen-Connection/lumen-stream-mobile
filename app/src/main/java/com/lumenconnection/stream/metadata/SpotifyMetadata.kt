@@ -50,7 +50,10 @@ object SpotifyMetadata {
     }
 
     private fun resolveTrack(url: String): SpotifyTrack? {
-        val api = "https://open.spotify.com/oembed?url=$url"
+        // Codificada: o "?si=..." do link de compartilhamento não pode virar
+        // parâmetro do próprio oEmbed.
+        val api = "https://open.spotify.com/oembed?url=" +
+            java.net.URLEncoder.encode(url, Charsets.UTF_8.name())
         val body = httpGet(api, userAgent = null) ?: return null
         val title = runCatching {
             (Json.parseToJsonElement(body).jsonObject["title"] as? JsonPrimitive)?.content
