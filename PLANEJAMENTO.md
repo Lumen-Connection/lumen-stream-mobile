@@ -128,7 +128,7 @@ Passos após extrair:
 
 ## 8. ESTADO ATUAL (atualizar sempre!)
 
-**Última atualização**: 2026-12-03
+**Última atualização**: 2026-12-06
 
 - ✅ Entrevistas concluídas e decisões registradas (seção 2)
 - ✅ Plano aprovado pelo usuário
@@ -152,6 +152,7 @@ Passos após extrair:
 - ⚠️ Regressão encontrada e corrigida no teste: com o drawer, o link compartilhado se perdia porque o diálogo de formato vivia na Home e a navegação recriava a tela. O diálogo passou para o nível do `AppNav` — agora o compartilhamento funciona de qualquer tela, sem navegar
 - ⏭️ **Backlog restante (fase 1.x)**: player em background/MediaSession (excluído a pedido do usuário), fase 2 sync desktop. **Transcrição está FORA DO ESCOPO do mobile** (decisão do usuário em 2026-08-24): exigiria embutir whisper.cpp mais um modelo, somando centenas de MB a um APK que já tem ~55 MB
 - Pendências conhecidas de design: player background/MediaSession (fase 1.x); legendas/playlists só via caminho yt-dlp (NewPipe cai automaticamente para yt-dlp nesses casos)
-- ✅ **v0.2.2 (branch `fix/v0.2.2-criticos`, 2026-12-03, ainda não publicada)** — par do desktop v1.1.2: erro de init do yt-dlp aparece na Home com "Tentar de novo"; yt-dlp atualizado 1×/dia (antes só após 403); tarefas RUNNING/PROCESSING órfãs voltam para a fila ao abrir o app; progresso limitado a 1 escrita/500 ms ou por ponto percentual; 720p passa pelo yt-dlp (NewPipe só tem muxado ≤360p no YouTube); URL do oEmbed do Spotify codificada
+- ✅ **v0.2.2 (mergeada na main em 2026-12-05, tag ainda não criada)** — par do desktop v1.1.2: erro de init do yt-dlp aparece na Home com "Tentar de novo"; yt-dlp atualizado 1×/dia (antes só após 403); tarefas RUNNING/PROCESSING órfãs voltam para a fila ao abrir o app; progresso limitado a 1 escrita/500 ms ou por ponto percentual; 720p passa pelo yt-dlp (NewPipe só tem muxado ≤360p no YouTube); URL do oEmbed do Spotify codificada
 - ⚠️ **Runtime JS do yt-dlp**: desde o yt-dlp 2025.11.12 o YouTube pede runtime JS externo (Deno). O desktop v1.1.2 baixa o Deno; no Android não há Deno para bionic e o youtubedl-android não embute runtime — o YouTube depende do NewPipe (que resolve o JS sozinho) e o caminho yt-dlp fica com formatos limitados. Pendência: avaliar QuickJS para Android
 - ⚠️ `Graph` usa `fallbackToDestructiveMigration()`: qualquer mudança de schema do Room APAGA a biblioteca. Escrever Migration antes de mexer em entidades
+- ✅ **v0.3.0 (branch `feat/autoupdater`, 2026-12-06)** — autoatualizador igual ao do desktop v1.2.0: checa o GitHub Releases ao abrir (1×/dia, desligável) ou em Configurações; baixa o APK da ABI, confere SHA-256 contra `SHA256SUMS.txt` (o workflow de release passou a gerar) e instala via `PackageInstaller` (o sistema pede confirmação e exige a mesma assinatura). **Quem está em ≤0.2.2 precisa instalar a 0.3.0 manualmente uma vez**; daí em diante atualiza sozinho
