@@ -216,6 +216,8 @@ fun SettingsScreen() {
                 )
             }
 
+            UpdateSettingsCard { label, checked, onChange -> SettingSwitch(label, checked, onChange) }
+
             LumenCard {
                 Text(
                     stringResource(R.string.settings_about),

@@ -16,6 +16,7 @@ import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import com.lumenconnection.stream.download.DownloadService
+import com.lumenconnection.stream.update.AppUpdater
 import kotlinx.coroutines.launch
 import com.lumenconnection.stream.config.ThemeMode
 import com.lumenconnection.stream.ui.AppNav
@@ -32,6 +33,7 @@ class MainActivity : ComponentActivity() {
         // Só na criação "fria": numa recriação (rotação) a fila já está rodando.
         if (savedInstanceState == null) {
             lifecycleScope.launch { DownloadService.resumeInterrupted(applicationContext) }
+            lifecycleScope.launch { AppUpdater.autoCheck() }
         }
 
         setContent {

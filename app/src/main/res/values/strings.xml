@@ -128,4 +128,21 @@
     <string name="err_generic">Download failed: %1$s</string>
     <string name="ytdlp_init_failed_title">yt-dlp failed to start</string>
     <string name="ytdlp_init_failed_body">YouTube links still work through NewPipe, but MP3/Opus, best quality, 720p, subtitles and playlists need yt-dlp.</string>
+    <string name="update_section">App updates</string>
+    <string name="update_installed_version">Installed version: %1$s</string>
+    <string name="update_auto_check">Check for updates on startup (once a day)</string>
+    <string name="update_privacy">Only queries the public GitHub releases page. None of your data is sent. Downloads are checked with SHA-256, and Android only installs them if the signature matches.</string>
+    <string name="update_check_now">Check now</string>
+    <string name="update_checking">Checking…</string>
+    <string name="update_up_to_date">You are on the latest version.</string>
+    <string name="update_available_title">Lumen Stream %1$s is available</string>
+    <string name="update_available_body">You have version %1$s.</string>
+    <string name="update_now">Update</string>
+    <string name="update_to">Update to %1$s</string>
+    <string name="update_whats_new">What is new</string>
+    <string name="update_skip">Skip this version</string>
+    <string name="update_later">Later</string>
+    <string name="update_downloading">Downloading version %1$s…</string>
+    <string name="update_installing">Installing version %1$s… confirm on the system screen.</string>
+    <string name="update_failed">Update failed: %1$s</string>
 </resources>

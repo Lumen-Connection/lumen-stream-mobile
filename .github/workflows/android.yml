@@ -74,8 +74,17 @@ jobs:
             ./gradlew assembleRelease --no-daemon
           fi
 
+      - name: Generate SHA256SUMS.txt
+        # The in-app updater refuses any APK whose hash is not listed here.
+        run: |
+          cd app/build/outputs/apk/release
+          sha256sum *.apk > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          files: app/build/outputs/apk/release/*.apk
+          files: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/apk/release/SHA256SUMS.txt
           generate_release_notes: true
