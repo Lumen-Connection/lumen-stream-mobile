@@ -1,22 +1,64 @@
 package com.lumenconnection.stream.config
 
 import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.MutablePreferences
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.lumenconnection.stream.ui.theme.DEFAULT_DARK
+import com.lumenconnection.stream.ui.theme.DEFAULT_LIGHT
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
-private val Context.dataStore by preferencesDataStore(name = "settings")
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
 enum class Engine { AUTO, NEWPIPE, YTDLP }
 
 /** Espelha o tema do desktop, que tem claro/escuro explícitos além do sistema. */
 enum class ThemeMode { SYSTEM, DARK, LIGHT }
 
+enum class LanguageMode { System, PtBr, En }
+
+/** Tudo que decide a aparência, lido de uma vez para o tema não piscar em etapas. */
+data class Appearance(
+    val mode: ThemeMode = ThemeMode.SYSTEM,
+    val darkPalette: String = DEFAULT_DARK,
+    val lightPalette: String = DEFAULT_LIGHT,
+    /** Cor em "#rrggbb"; nulo usa o destaque do próprio tema. */
+    val accent: String? = null,
+    val accentFromCover: Boolean = false,
+    val highContrast: Boolean = false,
+    val compact: Boolean = false,
+    val reduceMotion: Boolean = false,
+)
+
+/** Onde a reprodução parou no desktop, vinda do último snapshot. */
+data class DesktopPlayback(
+    val trackRemoteId: Long,
+    val positionMs: Long,
+    val contextName: String,
+)
+
+/** Computador pareado. Nulo enquanto não houver pareamento. */
+data class PairedServer(
+    val serverId: String,
+    val name: String,
+    val host: String,
+    val port: Int,
+    val token: String,
+)
+
+/**
+ * Preferências do app. Volume e fila não ficam aqui: o estado de reprodução é
+ * do banco da biblioteca (`playback_state`), que é a fonte da verdade.
+ */
 class SettingsRepository(private val context: Context) {
 
     private object Keys {
@@ -25,69 +67,186 @@ class SettingsRepository(private val context: Context) {
         val CUSTOM_TREE_URI = stringPreferencesKey("custom_tree_uri")
         val SUBTITLES = booleanPreferencesKey("subtitles")
         val PLAYLIST = booleanPreferencesKey("playlist")
+        val HISTORY_IMPORTED = booleanPreferencesKey("history_imported")
+        val LAST_FORMAT = stringPreferencesKey("last_format")
+
+        // As chaves da 0.x continuam valendo: quem atualiza mantém o que escolheu.
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val HIGH_CONTRAST = booleanPreferencesKey("high_contrast")
         val COMPACT = booleanPreferencesKey("compact")
+        val DARK_PALETTE = stringPreferencesKey("dark_palette")
+        val LIGHT_PALETTE = stringPreferencesKey("light_palette")
+        val ACCENT = stringPreferencesKey("accent")
+        val ACCENT_FROM_COVER = booleanPreferencesKey("accent_from_cover")
+        val REDUCE_MOTION = booleanPreferencesKey("reduce_motion")
+        val LANGUAGE = stringPreferencesKey("language")
+
         val LAST_YTDLP_UPDATE = longPreferencesKey("last_ytdlp_update")
         val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
         val LAST_APP_UPDATE_CHECK = longPreferencesKey("last_app_update_check")
         val SKIPPED_VERSION = stringPreferencesKey("skipped_version")
+
+        val SYNC_SERVER_ID = stringPreferencesKey("sync_server_id")
+        val SYNC_SERVER_NAME = stringPreferencesKey("sync_server_name")
+        val SYNC_HOST = stringPreferencesKey("sync_host")
+        val SYNC_PORT = intPreferencesKey("sync_port")
+        val SYNC_TOKEN = stringPreferencesKey("sync_token")
+        val LAST_SYNC_AT = longPreferencesKey("last_sync_at")
+        val SYNC_ALL_PLAYLISTS = booleanPreferencesKey("sync_all_playlists")
+        val DEVICE_ID = stringPreferencesKey("device_id")
+
+        // Guardado por `remoteId` porque os ids locais diferem dos do desktop.
+        val DESKTOP_TRACK = longPreferencesKey("desktop_track_remote_id")
+        val DESKTOP_POSITION = longPreferencesKey("desktop_position_ms")
+        val DESKTOP_CONTEXT = stringPreferencesKey("desktop_context_name")
     }
 
-    val engine: Flow<Engine> = context.dataStore.data.map {
-        runCatching { Engine.valueOf(it[Keys.ENGINE] ?: Engine.AUTO.name) }.getOrDefault(Engine.AUTO)
+    private val prefs: Flow<Preferences> = context.dataStore.data
+
+    private fun <T> read(block: (Preferences) -> T): Flow<T> = prefs.map(block).distinctUntilChanged()
+
+    private suspend fun edit(block: (MutablePreferences) -> Unit) {
+        context.dataStore.edit(block)
     }
-    val rateLimitKbps: Flow<Int> = context.dataStore.data.map { it[Keys.RATE_LIMIT_KBPS] ?: 0 }
-    val customTreeUri: Flow<String?> = context.dataStore.data.map { it[Keys.CUSTOM_TREE_URI] }
-    val subtitles: Flow<Boolean> = context.dataStore.data.map { it[Keys.SUBTITLES] ?: false }
-    val playlist: Flow<Boolean> = context.dataStore.data.map { it[Keys.PLAYLIST] ?: false }
 
-    val themeMode: Flow<ThemeMode> = context.dataStore.data.map {
-        runCatching { ThemeMode.valueOf(it[Keys.THEME_MODE] ?: ThemeMode.SYSTEM.name) }
-            .getOrDefault(ThemeMode.SYSTEM)
+    private inline fun <reified E : Enum<E>> Preferences.enumOr(
+        key: Preferences.Key<String>,
+        default: E,
+    ): E = this[key]?.let { runCatching { enumValueOf<E>(it) }.getOrNull() } ?: default
+
+    // --- Downloads ---
+
+    val engine: Flow<Engine> = read { it.enumOr(Keys.ENGINE, Engine.AUTO) }
+    val rateLimitKbps: Flow<Int> = read { it[Keys.RATE_LIMIT_KBPS] ?: 0 }
+    val customTreeUri: Flow<String?> = read { it[Keys.CUSTOM_TREE_URI] }
+    val subtitles: Flow<Boolean> = read { it[Keys.SUBTITLES] ?: false }
+    val playlist: Flow<Boolean> = read { it[Keys.PLAYLIST] ?: false }
+
+    /** Último formato usado: quem só baixa música não escolhe de novo a cada link. */
+    val lastFormat: Flow<String?> = read { it[Keys.LAST_FORMAT] }
+
+    /** Os áudios baixados na 0.x já foram levados para a biblioteca? */
+    suspend fun historyImported(): Boolean = prefs.first()[Keys.HISTORY_IMPORTED] ?: false
+    suspend fun setHistoryImported() = edit { it[Keys.HISTORY_IMPORTED] = true }
+
+    suspend fun setEngine(value: Engine) = edit { it[Keys.ENGINE] = value.name }
+    suspend fun setRateLimitKbps(value: Int) = edit { it[Keys.RATE_LIMIT_KBPS] = value.coerceAtLeast(0) }
+    suspend fun setCustomTreeUri(value: String?) = edit {
+        if (value == null) it.remove(Keys.CUSTOM_TREE_URI) else it[Keys.CUSTOM_TREE_URI] = value
     }
-    val highContrast: Flow<Boolean> = context.dataStore.data.map { it[Keys.HIGH_CONTRAST] ?: false }
-    val compact: Flow<Boolean> = context.dataStore.data.map { it[Keys.COMPACT] ?: false }
-    val lastYtDlpUpdate: Flow<Long> = context.dataStore.data.map { it[Keys.LAST_YTDLP_UPDATE] ?: 0L }
-    val autoCheckUpdates: Flow<Boolean> = context.dataStore.data.map { it[Keys.AUTO_CHECK_UPDATES] ?: true }
-    val lastAppUpdateCheck: Flow<Long> = context.dataStore.data.map { it[Keys.LAST_APP_UPDATE_CHECK] ?: 0L }
-    val skippedVersion: Flow<String> = context.dataStore.data.map { it[Keys.SKIPPED_VERSION].orEmpty() }
+    suspend fun setSubtitles(value: Boolean) = edit { it[Keys.SUBTITLES] = value }
+    suspend fun setPlaylist(value: Boolean) = edit { it[Keys.PLAYLIST] = value }
+    suspend fun setLastFormat(value: String) = edit { it[Keys.LAST_FORMAT] = value }
 
-    suspend fun setEngine(value: Engine) =
-        context.dataStore.edit { it[Keys.ENGINE] = value.name }
+    // --- Aparência e idioma ---
 
-    suspend fun setRateLimitKbps(value: Int) =
-        context.dataStore.edit { it[Keys.RATE_LIMIT_KBPS] = value.coerceAtLeast(0) }
+    val appearance: Flow<Appearance> = read {
+        Appearance(
+            mode = it.enumOr(Keys.THEME_MODE, ThemeMode.SYSTEM),
+            darkPalette = it[Keys.DARK_PALETTE] ?: DEFAULT_DARK,
+            lightPalette = it[Keys.LIGHT_PALETTE] ?: DEFAULT_LIGHT,
+            accent = it[Keys.ACCENT],
+            accentFromCover = it[Keys.ACCENT_FROM_COVER] ?: false,
+            highContrast = it[Keys.HIGH_CONTRAST] ?: false,
+            compact = it[Keys.COMPACT] ?: false,
+            reduceMotion = it[Keys.REDUCE_MOTION] ?: false,
+        )
+    }
+    val language: Flow<LanguageMode> = read { it.enumOr(Keys.LANGUAGE, LanguageMode.System) }
 
-    suspend fun setCustomTreeUri(value: String?) =
-        context.dataStore.edit {
-            if (value == null) it.remove(Keys.CUSTOM_TREE_URI) else it[Keys.CUSTOM_TREE_URI] = value
+    suspend fun setThemeMode(value: ThemeMode) = edit { it[Keys.THEME_MODE] = value.name }
+    suspend fun setPalette(id: String, dark: Boolean) = edit {
+        it[if (dark) Keys.DARK_PALETTE else Keys.LIGHT_PALETTE] = id
+    }
+    suspend fun setAccent(hex: String?) = edit {
+        if (hex == null) it.remove(Keys.ACCENT) else it[Keys.ACCENT] = hex
+    }
+    suspend fun setAccentFromCover(value: Boolean) = edit { it[Keys.ACCENT_FROM_COVER] = value }
+    suspend fun setHighContrast(value: Boolean) = edit { it[Keys.HIGH_CONTRAST] = value }
+    suspend fun setCompact(value: Boolean) = edit { it[Keys.COMPACT] = value }
+    suspend fun setReduceMotion(value: Boolean) = edit { it[Keys.REDUCE_MOTION] = value }
+    suspend fun setLanguage(value: LanguageMode) {
+        // Espelha no SharedPreferences para o attachBaseContext conseguir ler o
+        // idioma de forma síncrona antes de a Activity subir.
+        LocaleOverride.persist(context, value)
+        edit { it[Keys.LANGUAGE] = value.name }
+    }
+
+    // --- Atualizações ---
+
+    val lastYtDlpUpdate: Flow<Long> = read { it[Keys.LAST_YTDLP_UPDATE] ?: 0L }
+    val autoCheckUpdates: Flow<Boolean> = read { it[Keys.AUTO_CHECK_UPDATES] ?: true }
+    val lastAppUpdateCheck: Flow<Long> = read { it[Keys.LAST_APP_UPDATE_CHECK] ?: 0L }
+    val skippedVersion: Flow<String> = read { it[Keys.SKIPPED_VERSION].orEmpty() }
+
+    suspend fun setAutoCheckUpdates(value: Boolean) = edit { it[Keys.AUTO_CHECK_UPDATES] = value }
+    suspend fun setLastAppUpdateCheck(value: Long) = edit { it[Keys.LAST_APP_UPDATE_CHECK] = value }
+    suspend fun setSkippedVersion(value: String) = edit { it[Keys.SKIPPED_VERSION] = value }
+    suspend fun setLastYtDlpUpdate(value: Long) = edit { it[Keys.LAST_YTDLP_UPDATE] = value }
+
+    // --- Sincronização com o computador ---
+
+    val pairedServer: Flow<PairedServer?> = read { p ->
+        val id = p[Keys.SYNC_SERVER_ID]
+        val token = p[Keys.SYNC_TOKEN]
+        val host = p[Keys.SYNC_HOST]
+        if (id.isNullOrBlank() || token.isNullOrBlank() || host.isNullOrBlank()) null
+        else PairedServer(id, p[Keys.SYNC_SERVER_NAME] ?: host, host, p[Keys.SYNC_PORT] ?: 45150, token)
+    }
+    val lastSyncAt: Flow<Long> = read { it[Keys.LAST_SYNC_AT] ?: 0L }
+    val syncAllPlaylists: Flow<Boolean> = read { it[Keys.SYNC_ALL_PLAYLISTS] ?: false }
+
+    /** Estado de reprodução que veio do desktop no último snapshot. */
+    val desktopPlayback: Flow<DesktopPlayback?> = read { p ->
+        p[Keys.DESKTOP_TRACK]?.takeIf { it > 0 }?.let { remoteId ->
+            DesktopPlayback(remoteId, p[Keys.DESKTOP_POSITION] ?: 0, p[Keys.DESKTOP_CONTEXT].orEmpty())
         }
+    }
 
-    suspend fun setSubtitles(value: Boolean) =
-        context.dataStore.edit { it[Keys.SUBTITLES] = value }
+    suspend fun setSyncAllPlaylists(value: Boolean) = edit { it[Keys.SYNC_ALL_PLAYLISTS] = value }
+    suspend fun setLastSyncAt(value: Long) = edit { it[Keys.LAST_SYNC_AT] = value }
 
-    suspend fun setPlaylist(value: Boolean) =
-        context.dataStore.edit { it[Keys.PLAYLIST] = value }
+    suspend fun saveDesktopPlayback(playback: DesktopPlayback?) = edit {
+        if (playback == null) {
+            it.remove(Keys.DESKTOP_TRACK)
+            it.remove(Keys.DESKTOP_POSITION)
+            it.remove(Keys.DESKTOP_CONTEXT)
+        } else {
+            it[Keys.DESKTOP_TRACK] = playback.trackRemoteId
+            it[Keys.DESKTOP_POSITION] = playback.positionMs
+            it[Keys.DESKTOP_CONTEXT] = playback.contextName
+        }
+    }
 
-    suspend fun setThemeMode(value: ThemeMode) =
-        context.dataStore.edit { it[Keys.THEME_MODE] = value.name }
+    suspend fun savePairedServer(server: PairedServer) = edit {
+        it[Keys.SYNC_SERVER_ID] = server.serverId
+        it[Keys.SYNC_SERVER_NAME] = server.name
+        it[Keys.SYNC_HOST] = server.host
+        it[Keys.SYNC_PORT] = server.port
+        it[Keys.SYNC_TOKEN] = server.token
+    }
 
-    suspend fun setHighContrast(value: Boolean) =
-        context.dataStore.edit { it[Keys.HIGH_CONTRAST] = value }
+    /** Chamado quando o desktop devolve 401 (token revogado) ou o usuário desfaz o pareamento. */
+    suspend fun clearPairedServer() = edit {
+        it.remove(Keys.SYNC_SERVER_ID)
+        it.remove(Keys.SYNC_SERVER_NAME)
+        it.remove(Keys.SYNC_HOST)
+        it.remove(Keys.SYNC_PORT)
+        it.remove(Keys.SYNC_TOKEN)
+        it.remove(Keys.LAST_SYNC_AT)
+    }
 
-    suspend fun setAutoCheckUpdates(value: Boolean) =
-        context.dataStore.edit { it[Keys.AUTO_CHECK_UPDATES] = value }
+    /** Atualiza só o endereço: o IP do desktop muda, mas o pareamento continua valendo. */
+    suspend fun updateServerAddress(host: String, port: Int) = edit {
+        it[Keys.SYNC_HOST] = host
+        it[Keys.SYNC_PORT] = port
+    }
 
-    suspend fun setLastAppUpdateCheck(value: Long) =
-        context.dataStore.edit { it[Keys.LAST_APP_UPDATE_CHECK] = value }
-
-    suspend fun setSkippedVersion(value: String) =
-        context.dataStore.edit { it[Keys.SKIPPED_VERSION] = value }
-
-    suspend fun setLastYtDlpUpdate(value: Long) =
-        context.dataStore.edit { it[Keys.LAST_YTDLP_UPDATE] = value }
-
-    suspend fun setCompact(value: Boolean) =
-        context.dataStore.edit { it[Keys.COMPACT] = value }
+    /** Identidade estável deste aparelho perante o desktop; criada na primeira leitura. */
+    suspend fun deviceId(): String {
+        prefs.first()[Keys.DEVICE_ID]?.takeIf { it.isNotBlank() }?.let { return it }
+        val generated = java.util.UUID.randomUUID().toString()
+        edit { it[Keys.DEVICE_ID] = generated }
+        return generated
+    }
 }

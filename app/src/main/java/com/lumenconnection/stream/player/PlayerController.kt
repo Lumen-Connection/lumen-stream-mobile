@@ -1,0 +1,500 @@
+package com.lumenconnection.stream.player
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import com.lumenconnection.stream.Graph
+import com.lumenconnection.stream.library.PlaybackStateEntity
+import com.lumenconnection.stream.library.RepeatMode
+import com.lumenconnection.stream.library.TrackEntity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+
+/**
+ * Ponte entre a [PlayerQueue] (semântica portada do desktop), o ExoPlayer e o
+ * banco.
+ *
+ * Não há ViewModel: a UI observa os StateFlows daqui. A fila de verdade é a
+ * [PlayerQueue]; o ExoPlayer recebe só a faixa atual e a próxima. A próxima já
+ * carregada é essencial: quando o player ficava sem nada entre uma música e
+ * outra, ele soltava o wake lock e, com a tela apagada, o aparelho dormia antes
+ * de a seguinte começar.
+ */
+object PlayerController {
+
+    /** Por que a faixa não tocou, para a tela dizer o que fazer. */
+    data class PlaybackProblem(val title: String, val onlyOnComputer: Boolean)
+
+    /** Voltar antes disso troca de faixa; depois, reinicia a atual (regra do desktop). */
+    private const val PREV_RESTART_THRESHOLD_MS = 3_000L
+
+    /** O desktop salva a cada 30 s para sobreviver a logoff/crash do Windows. */
+    private const val AUTOSAVE_INTERVAL_MS = 30_000L
+
+    private const val MAX_CONSECUTIVE_ERRORS = 3
+
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+    private val queue = PlayerQueue()
+
+    lateinit var exoPlayer: ExoPlayer
+        private set
+
+    /** O player visto pelo sistema: notificação, tela de bloqueio e fone. */
+    lateinit var sessionPlayer: SessionPlayer
+        private set
+
+    @Volatile
+    private var initialized = false
+    private var appContext: Context? = null
+    private var stateDirty = false
+    private var consecutiveErrors = 0
+
+    private val _currentTrack = MutableStateFlow<TrackEntity?>(null)
+    val currentTrack: StateFlow<TrackEntity?> = _currentTrack.asStateFlow()
+
+    private val _isPlaying = MutableStateFlow(false)
+    val isPlaying: StateFlow<Boolean> = _isPlaying.asStateFlow()
+
+    private val _positionMs = MutableStateFlow(0L)
+    val positionMs: StateFlow<Long> = _positionMs.asStateFlow()
+
+    private val _durationMs = MutableStateFlow(0L)
+    val durationMs: StateFlow<Long> = _durationMs.asStateFlow()
+
+    private val _shuffle = MutableStateFlow(false)
+    val shuffle: StateFlow<Boolean> = _shuffle.asStateFlow()
+
+    private val _repeatMode = MutableStateFlow(RepeatMode.OFF)
+    val repeatMode: StateFlow<RepeatMode> = _repeatMode.asStateFlow()
+
+    private val _userQueue = MutableStateFlow<List<TrackEntity>>(emptyList())
+    val userQueue: StateFlow<List<TrackEntity>> = _userQueue.asStateFlow()
+
+    private val _upcoming = MutableStateFlow<List<TrackEntity>>(emptyList())
+    val upcoming: StateFlow<List<TrackEntity>> = _upcoming.asStateFlow()
+
+    private val _contextName = MutableStateFlow("")
+    val contextName: StateFlow<String> = _contextName.asStateFlow()
+
+    /** Faixa cujo arquivo sumiu — a UI mostra um aviso, como o toast do desktop. */
+    private val _playbackError = MutableStateFlow<PlaybackProblem?>(null)
+    val playbackError: StateFlow<PlaybackProblem?> = _playbackError.asStateFlow()
+
+    fun ensureInitialized(context: Context) {
+        if (initialized) return
+        synchronized(this) {
+            if (initialized) return
+            appContext = context.applicationContext
+            exoPlayer = ExoPlayer.Builder(context.applicationContext)
+                // Divide o som com o resto do aparelho: para quando outro app
+                // começa a tocar, baixa numa notificação, volta depois da ligação.
+                .setAudioAttributes(
+                    AudioAttributes.Builder()
+                        .setUsage(C.USAGE_MEDIA)
+                        .setContentType(C.AUDIO_CONTENT_TYPE_MUSIC)
+                        .build(),
+                    /* handleAudioFocus = */ true,
+                )
+                // Fone desconectado não pode virar alto-falante no ônibus.
+                .setHandleAudioBecomingNoisy(true)
+                // Sem isto o processador dorme com a tela apagada e a música para.
+                .setWakeMode(C.WAKE_MODE_LOCAL)
+                .build()
+                .apply { addListener(PlayerListener) }
+            sessionPlayer = SessionPlayer(exoPlayer)
+            initialized = true
+        }
+        scope.launch { restoreSession() }
+        startTicker()
+        startAutosave()
+    }
+
+    // --- Transporte ---
+
+    fun playTrack(track: TrackEntity, context: List<Long>, contextName: String) {
+        if (queue.currentId == track.id) {
+            togglePlay()
+            return
+        }
+        playTrackAt(track, context, contextName, positionMs = 0)
+    }
+
+    /** Toca a lista toda, na ordem ou embaralhada. */
+    fun playAll(tracks: List<TrackEntity>, contextName: String, shuffled: Boolean) {
+        val first = if (shuffled) tracks.randomOrNull() else tracks.firstOrNull()
+        if (first == null) return
+        if (queue.shuffle != shuffled) setShuffle(shuffled)
+        playTrackAt(first, tracks.map { it.id }, contextName, positionMs = 0)
+    }
+
+    /**
+     * Retoma uma faixa numa posição específica — usado pelo "continuar de onde
+     * parou no PC", que recebe do sync a posição em que o desktop estava.
+     */
+    fun playTrackAt(track: TrackEntity, context: List<Long>, contextName: String, positionMs: Long) {
+        // Sem áudio aqui, avisa e deixa o que está tocando em paz.
+        if (track.isRemoteOnly) {
+            _playbackError.value = PlaybackProblem(track.title, onlyOnComputer = true)
+            return
+        }
+        queue.playTrack(track.id, context, contextName)
+        _contextName.value = contextName
+        markDirty()
+        loadAndPlay(track, seekToMs = positionMs)
+    }
+
+    fun togglePlay() {
+        if (!initialized) return
+        // playWhenReady, e não isPlaying: tocar "pausar" durante o carregamento
+        // tem de pausar, e não mandar tocar de novo.
+        if (exoPlayer.playWhenReady && exoPlayer.playbackState != Player.STATE_ENDED) {
+            exoPlayer.pause()
+        } else {
+            if (exoPlayer.playbackState == Player.STATE_ENDED) exoPlayer.seekTo(0)
+            if (exoPlayer.playbackState == Player.STATE_IDLE) exoPlayer.prepare()
+            exoPlayer.play()
+            ensureServiceRunning()
+        }
+        markDirty()
+    }
+
+    fun next() {
+        val id = queue.next() ?: return
+        loadById(id)
+    }
+
+    fun prev() {
+        if (!initialized) return
+        // Depois de alguns segundos, "anterior" reinicia a faixa atual.
+        if (exoPlayer.currentPosition > PREV_RESTART_THRESHOLD_MS) {
+            exoPlayer.seekTo(0)
+            return
+        }
+        val id = queue.prev() ?: return
+        loadById(id)
+    }
+
+    fun seek(ms: Long) {
+        if (!initialized) return
+        exoPlayer.seekTo(ms)
+        markDirty()
+    }
+
+    // --- Modos ---
+
+    fun setShuffle(on: Boolean) {
+        queue.setShuffleMode(on)
+        _shuffle.value = queue.shuffle
+        refreshQueues()
+        markDirty()
+    }
+
+    fun cycleRepeatMode() {
+        queue.cycleRepeatMode()
+        _repeatMode.value = queue.repeat
+        applyRepeatOne()
+        refreshQueues()
+        markDirty()
+    }
+
+    /** "Repetir uma" é do próprio player, que recomeça a faixa sem intervalo. */
+    private fun applyRepeatOne() {
+        exoPlayer.repeatMode =
+            if (queue.repeat == RepeatMode.ONE) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF
+    }
+
+    /** O botão de "próxima" do sistema só deve acender quando há para onde ir. */
+    fun hasNext(): Boolean = queue.peekNext() != null
+
+    // --- Fila ---
+
+    fun jumpTo(track: TrackEntity) {
+        queue.jumpTo(track.id)
+        loadAndPlay(track)
+    }
+
+    fun jumpToQueued(index: Int) {
+        queue.jumpToQueued(index)?.let { loadById(it) }
+    }
+
+    fun enqueue(track: TrackEntity) {
+        val shouldPlayNow = queue.enqueue(track.id)
+        if (shouldPlayNow) loadAndPlay(track) else refreshQueues()
+        markDirty()
+    }
+
+    fun removeFromQueue(index: Int) {
+        queue.removeFromQueue(index)
+        refreshQueues()
+        markDirty()
+    }
+
+    fun clearUserQueue() {
+        queue.clearUserQueue()
+        refreshQueues()
+        markDirty()
+    }
+
+    fun reorderUserQueue(from: Int, to: Int) {
+        queue.reorderUserQueue(from, to)
+        refreshQueues()
+        markDirty()
+    }
+
+    fun consumeError() {
+        _playbackError.value = null
+    }
+
+    // --- Carga ---
+
+    private fun loadById(id: Long) = scope.launch {
+        val track = withContext(Dispatchers.IO) { Graph.db.trackDao().byId(id) } ?: return@launch
+        loadAndPlay(track)
+    }
+
+    private fun loadAndPlay(track: TrackEntity, seekToMs: Long = 0, autoPlay: Boolean = true) {
+        val item = mediaItem(track)
+        if (item == null) {
+            // Faixa sincronizada cujo áudio ainda não desceu. Não é "perdida":
+            // marcá-la assim impediria o próximo sync de baixá-la.
+            _playbackError.value = PlaybackProblem(track.title, onlyOnComputer = true)
+            return
+        }
+
+        _currentTrack.value = track
+        _positionMs.value = seekToMs
+        _durationMs.value = track.durationMs
+        exoPlayer.setMediaItem(item, seekToMs)
+        exoPlayer.prepare()
+        if (autoPlay) {
+            exoPlayer.play()
+            ensureServiceRunning()
+            registerPlay(track.id)
+        }
+        refreshQueues()
+        markDirty()
+    }
+
+    private fun mediaItem(track: TrackEntity): MediaItem? {
+        val uri = track.mediaUri() ?: return null
+        val metadata = MediaMetadata.Builder()
+            .setTitle(track.title)
+            .setArtist(track.artist)
+            .apply {
+                if (track.coverPath.isNotBlank()) {
+                    setArtworkUri(
+                        if (track.coverPath.startsWith('/')) Uri.fromFile(File(track.coverPath))
+                        else Uri.parse(track.coverPath)
+                    )
+                } else {
+                    GradientArtwork.forColors(track.coverColor1, track.coverColor2)?.let {
+                        setArtworkData(it, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+                    }
+                }
+            }
+            .build()
+        return MediaItem.Builder()
+            .setUri(uri)
+            .setMediaId(track.id.toString())
+            .setMediaMetadata(metadata)
+            .build()
+    }
+
+    private fun registerPlay(id: Long) {
+        scope.launch(Dispatchers.IO) {
+            Graph.db.trackDao().registerPlay(id, System.currentTimeMillis())
+        }
+    }
+
+    /** Deixa a próxima faixa logo atrás da atual, trocando-a se a fila mudou. */
+    private suspend fun preloadNext() {
+        val nextId = queue.peekNext()
+        val loaded = (exoPlayer.currentMediaItemIndex + 1).takeIf { it < exoPlayer.mediaItemCount }
+            ?.let { exoPlayer.getMediaItemAt(it).mediaId }
+        if (loaded == nextId?.toString()) return
+
+        val item = nextId
+            ?.let { id -> withContext(Dispatchers.IO) { Graph.db.trackDao().byId(id) } }
+            ?.let { mediaItem(it) }
+        // A fila pode ter andado enquanto o banco respondia.
+        if (queue.peekNext() != nextId || exoPlayer.mediaItemCount == 0) return
+        val from = exoPlayer.currentMediaItemIndex + 1
+        if (from < exoPlayer.mediaItemCount) exoPlayer.removeMediaItems(from, exoPlayer.mediaItemCount)
+        item?.let { exoPlayer.addMediaItem(it) }
+    }
+
+    /** O player emendou sozinho na faixa que estava carregada: a fila o acompanha. */
+    private fun onAdvancedByPlayer(mediaId: String) {
+        val expected = queue.next()
+        // Descarta a que terminou, para a atual voltar a ser a primeira da lista.
+        if (exoPlayer.currentMediaItemIndex > 0) {
+            exoPlayer.removeMediaItems(0, exoPlayer.currentMediaItemIndex)
+        }
+        if (expected == null) return
+        if (expected.toString() != mediaId) {
+            loadById(expected)
+            return
+        }
+        registerPlay(expected)
+        scope.launch {
+            val track = withContext(Dispatchers.IO) { Graph.db.trackDao().byId(expected) } ?: return@launch
+            _currentTrack.value = track
+            _positionMs.value = exoPlayer.currentPosition
+            _durationMs.value = exoPlayer.duration.takeIf { it > 0 } ?: track.durationMs
+            refreshQueues()
+            markDirty()
+        }
+    }
+
+    /**
+     * O serviço é quem mantém a reprodução viva em segundo plano; iniciá-lo aqui
+     * garante que ele exista mesmo quando o player é acionado direto pela UI.
+     */
+    private fun ensureServiceRunning() {
+        val ctx = appContext ?: return
+        runCatching { ctx.startService(Intent(ctx, PlaybackService::class.java)) }
+    }
+
+    private fun refreshQueues() = scope.launch {
+        val manualIds = queue.userQueue
+        val upcomingIds = queue.upcomingContext().take(50)
+        val (manual, upcoming) = withContext(Dispatchers.IO) {
+            val dao = Graph.db.trackDao()
+            // `byIds` não preserva a ordem do IN, então reordenamos pelo id.
+            val manualMap = dao.byIds(manualIds).associateBy { it.id }
+            val upcomingMap = dao.byIds(upcomingIds).associateBy { it.id }
+            manualIds.mapNotNull { manualMap[it] } to upcomingIds.mapNotNull { upcomingMap[it] }
+        }
+        _userQueue.value = manual
+        _upcoming.value = upcoming
+        preloadNext()
+    }
+
+    // --- Persistência ---
+
+    private fun markDirty() {
+        stateDirty = true
+    }
+
+    private fun startTicker() = scope.launch {
+        while (true) {
+            if (initialized && exoPlayer.isPlaying) {
+                _positionMs.value = exoPlayer.currentPosition
+                _durationMs.value = exoPlayer.duration.coerceAtLeast(0)
+            }
+            delay(500)
+        }
+    }
+
+    private fun startAutosave() = scope.launch {
+        while (true) {
+            delay(AUTOSAVE_INTERVAL_MS)
+            if (stateDirty) persistState()
+        }
+    }
+
+    /** Salva o estado; chamado no autosave, em eventos e ao destruir o serviço. */
+    fun persistState() {
+        if (!initialized) return
+        val trackId = queue.currentId
+        val position = runCatching { exoPlayer.currentPosition }.getOrDefault(0L)
+        val volume = runCatching { exoPlayer.volume }.getOrDefault(1f)
+        stateDirty = false
+        // Montado aqui, na thread principal: lida de outra thread, a fila manual
+        // podia mudar no meio da cópia.
+        val state = PlaybackStateEntity(
+            id = 1,
+            currentTrackId = trackId,
+            positionMs = position,
+            volume = volume,
+            muted = volume == 0f,
+            shuffle = queue.shuffle,
+            repeatMode = queue.repeat,
+            contextIds = queue.context,
+            userQueueIds = queue.userQueue.toList(),
+            contextIndex = queue.contextIndex,
+            contextName = queue.contextName,
+        )
+        scope.launch(Dispatchers.IO) { Graph.db.playbackStateDao().save(state) }
+    }
+
+    /**
+     * Restaura a sessão anterior sem começar a tocar: o app reabre exatamente
+     * onde parou.
+     */
+    private suspend fun restoreSession() {
+        val saved = withContext(Dispatchers.IO) { Graph.db.playbackStateDao().get() } ?: return
+        if (queue.currentId != null) return
+        queue.restore(
+            currentTrackId = saved.currentTrackId,
+            contextIds = saved.contextIds,
+            userQueueIds = saved.userQueueIds,
+            savedContextIndex = saved.contextIndex,
+            name = saved.contextName,
+            shuffleOn = saved.shuffle,
+            repeatMode = saved.repeatMode,
+        )
+        _shuffle.value = saved.shuffle
+        _repeatMode.value = saved.repeatMode
+        _contextName.value = saved.contextName
+        exoPlayer.volume = if (saved.muted) 0f else saved.volume
+        applyRepeatOne()
+
+        // Quem já tocou alguma coisa nesse meio tempo tem preferência.
+        val trackId = saved.currentTrackId ?: return
+        val track = withContext(Dispatchers.IO) { Graph.db.trackDao().byId(trackId) } ?: return
+        // autoPlay = false: reabrir o app não deve começar a tocar sozinho.
+        loadAndPlay(track, seekToMs = saved.positionMs, autoPlay = false)
+    }
+
+    private object PlayerListener : Player.Listener {
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) {
+            _isPlaying.value = isPlaying
+            markDirty()
+        }
+
+        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+            if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && mediaItem != null) {
+                onAdvancedByPlayer(mediaItem.mediaId)
+            }
+        }
+
+        override fun onPlaybackStateChanged(playbackState: Int) {
+            if (playbackState == Player.STATE_READY) {
+                _durationMs.value = exoPlayer.duration.coerceAtLeast(0)
+                consecutiveErrors = 0
+            }
+            // A faixa acabou antes de a próxima ficar carregada (muito curta, banco
+            // lento, pulo para o fim): sem isto a música para no meio da fila.
+            if (playbackState == Player.STATE_ENDED && exoPlayer.playWhenReady) next()
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            val track = _currentTrack.value ?: return
+            _playbackError.value = PlaybackProblem(track.title, onlyOnComputer = false)
+            if (error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND) {
+                scope.launch(Dispatchers.IO) { Graph.db.trackDao().setMissing(track.id, true) }
+            }
+            // Um arquivo ruim no meio da playlist não encerra a festa; vários
+            // seguidos (cartão removido, por exemplo) param em vez de varrer tudo.
+            consecutiveErrors++
+            if (consecutiveErrors < MAX_CONSECUTIVE_ERRORS) next()
+        }
+    }
+}

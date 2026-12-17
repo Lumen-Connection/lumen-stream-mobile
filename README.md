@@ -1,55 +1,114 @@
-# Lumen Stream Mobile
+<h1>
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="assets/brand/logo-fundo-escuro.svg">
+  <img src="assets/brand/logo-fundo-claro.svg" alt="Volumen" width="420">
+</picture>
+</h1>
 
 **PT-BR** · [English below](#english)
 
-O Lumen Stream Mobile leva o [Lumen Stream](https://github.com/Lumen-Connection/lumen-stream) para o Android: cole um link (ou use "Compartilhar" de qualquer app), escolha o formato e o arquivo entra numa biblioteca local pesquisável. **Livre, aberto e sem rastreamento** — sem contas, sem telemetria, tudo no seu aparelho.
+Cole um link, escolha o formato e o arquivo entra na sua biblioteca. Música toca em segundo plano, com playlists e fila. **Livre, aberto e sem rastreamento**, sem contas e sem telemetria.
+
+| Início | Tocando agora | Baixar | Aparência |
+| --- | --- | --- | --- |
+| ![Tela inicial](assets/screenshots/inicio.png) | ![Player em tela cheia](assets/screenshots/tocando.png) | ![Downloads](assets/screenshots/baixar.png) | ![Temas e cores](assets/screenshots/aparencia.png) |
+
+Volumen é o novo nome do **Lumen Stream**. A versão 2.0 também traz para dentro o [Lumen Music Mobile](https://github.com/Lumen-Connection/lumen-music-mobile). É o par do [Volumen](https://github.com/Lumen-Connection/lumen-stream) para computador.
 
 ## Recursos
 
-- Download de vídeo/áudio de sites compatíveis com **NewPipe Extractor** e **yt-dlp** (fallback automático com Python embutido)
-- Fila de downloads resumível com limite de velocidade e notificações de progresso
-- Conversão para MP3/Opus e merge de qualidade máxima via **ffmpeg embarcado**
-- Legendas (srt) e playlists completas
-- Biblioteca local com thumbnails, busca, tags e favoritos + player integrado
-- Salva em Movies/Música (MediaStore) ou numa pasta à sua escolha
-- Interface em PT-BR e EN
+**Baixar**
+- Vídeo e áudio de sites compatíveis com **NewPipe Extractor** e **yt-dlp**, com troca automática entre os dois
+- "Compartilhar" de qualquer app, ou colar o link
+- Playlists do YouTube e do Spotify: você confere a lista antes, e ela vira uma playlist na biblioteca
+- MP3, Opus, qualidade máxima e legendas, com **ffmpeg embutido**
+- Links diretos de imagem e GIF, e GIF a partir de um trecho de vídeo
+- Fila que continua depois de fechar o app, com limite de velocidade
+
+**Ouvir**
+- Toca com a tela apagada, com controles na notificação, na tela de bloqueio e no fone
+- Playlists com capa e ordem livre, curtidas, fila, aleatório e repetição
+- Também toca as músicas que já estão no aparelho, sem copiar os arquivos
+- Troca o nome, o artista e a capa de qualquer música
+
+**Converter**
+- Áudio, vídeo e imagem entre os formatos comuns, GIF de um vídeo, vídeo sem som e fotos num PDF, tudo no aparelho
+
+**Sincronizar com o computador**
+- Traz playlists, curtidas e as músicas que você escolher, pela sua rede Wi-Fi e com um PIN
+- O que você curte e ouve no celular volta para o computador
+
+**Deixar do seu jeito**
+- 48 temas (31 escuros e 17 claros), 19 cores de destaque, qualquer cor em hexadecimal, ou a cor da capa que está tocando
+- Alto contraste, modo compacto e menos movimento
+- Português e inglês
 
 ## Instalação
 
-Baixe o APK da sua arquitetura (ou o `universal`) na página de [Releases](../../releases) e instale. O Android pode exibir um aviso do Play Protect por ser um app fora da Play Store — é esperado para apps distribuídos livremente.
+Baixe o APK da sua arquitetura (ou o `universal`) na página de [Releases](../../releases). O Android pode mostrar um aviso do Play Protect, como faz com todo app de fora da Play Store.
+
+**Vem do Lumen Stream 0.3?** Instale por cima: histórico, tags e favoritos continuam, e os áudios já baixados aparecem na biblioteca de músicas.
+
+**Vem do Lumen Music Mobile?** O Android não deixa um app ler os dados de outro. Sincronize com o computador para trazer tudo de volta, ou adicione as músicas do aparelho pela Biblioteca. Desinstale o app antigo só depois de conferir.
 
 ## Build
 
-Requisitos: JDK 17 e Android SDK (API 35).
+Requisitos: JDK 17 e Android SDK (API 37).
 
 ```
-./gradlew assembleDebug
+./gradlew testDebugUnitTest assembleDebug
 ```
+
+Os testes rodam sem emulador e deixam uma imagem de cada tela em `app/build/outputs/telas`.
 
 ## Licença
 
-AGPL-3.0, a mesma do [Lumen Stream](https://github.com/Lumen-Connection/lumen-stream) desktop. O app embarca NewPipe Extractor (GPLv3) e ffmpeg (GPL), compatíveis com a AGPL.
+AGPL-3.0, a mesma do [Volumen](https://github.com/Lumen-Connection/lumen-stream) para computador. O app embute NewPipe Extractor (GPLv3) e ffmpeg (GPL), compatíveis com a AGPL. O redesenho foi inspirado no [Kopuz](https://github.com/Kopuz-org/kopuz); nenhum código dele foi usado.
 
 ---
 
 ## English
 
-Lumen Stream Mobile brings [Lumen Stream](https://github.com/Lumen-Connection/lumen-stream) to Android: paste a link (or use "Share" from any app), pick a format, and the file lands in a searchable local library. **Free, open, tracking-free** — no accounts, no telemetry, everything on your device.
+Paste a link, pick a format, and the file lands in your library. Music plays in the background, with playlists and a queue. **Free, open and tracking-free**: no accounts, no telemetry.
+
+Volumen is the new name of **Lumen Stream**. Version 2.0 also brings in [Lumen Music Mobile](https://github.com/Lumen-Connection/lumen-music-mobile). It pairs with [Volumen](https://github.com/Lumen-Connection/lumen-stream) for desktop.
 
 ### Features
 
-- Video/audio downloads from sites supported by **NewPipe Extractor** and **yt-dlp** (automatic fallback, embedded Python)
-- Resumable download queue with rate limiting and progress notifications
-- MP3/Opus conversion and best-quality merging via **embedded ffmpeg**
-- Subtitles (srt) and full playlists
-- Local library with thumbnails, search, tags and favorites + built-in player
-- Saves to Movies/Music (MediaStore) or a folder of your choice
-- PT-BR and EN interface
+**Download**
+- Video and audio from sites supported by **NewPipe Extractor** and **yt-dlp**, switching between them automatically
+- "Share" from any app, or paste the link
+- YouTube and Spotify playlists: review the list first, and it becomes a playlist in your library
+- MP3, Opus, best quality and subtitles, with **embedded ffmpeg**
+- Direct image and GIF links, and GIFs from a video clip
+- A queue that resumes after the app closes, with rate limiting
+
+**Listen**
+- Plays with the screen off, with notification, lock screen and headset controls
+- Playlists with covers and free ordering, likes, queue, shuffle and repeat
+- Also plays music already on the device, without copying the files
+- Change any song's name, artist and cover
+
+**Convert**
+- Audio, video and images between the common formats, GIF from a video, video without sound and photos into one PDF, all on the device
+
+**Sync with your computer**
+- Brings playlists, likes and the songs you choose over your own Wi-Fi, paired with a PIN
+- What you like and play on the phone goes back to the computer
+
+**Make it yours**
+- 48 themes (31 dark, 17 light), 19 accent colours, any hex colour, or the colour of the current cover
+- High contrast, compact mode and reduced motion
+- Portuguese and English
 
 ### Install
 
-Grab the APK for your architecture (or the `universal` one) from [Releases](../../releases). Android may show a Play Protect warning for sideloaded apps — expected for freely distributed software.
+Grab the APK for your architecture (or the `universal` one) from [Releases](../../releases). Android may show a Play Protect warning, as it does for any app from outside the Play Store.
+
+**Coming from Lumen Stream 0.3?** Install over it: history, tags and favourites stay, and audio you already downloaded shows up in the music library.
+
+**Coming from Lumen Music Mobile?** Android does not let one app read another's data. Sync with your computer to bring everything back, or add the device's music from the Library. Uninstall the old app only after checking.
 
 ### License
 
-AGPL-3.0, the same as the [Lumen Stream](https://github.com/Lumen-Connection/lumen-stream) desktop app. It embeds NewPipe Extractor (GPLv3) and ffmpeg (GPL), both AGPL-compatible.
+AGPL-3.0, the same as the [Volumen](https://github.com/Lumen-Connection/lumen-stream) desktop app. It embeds NewPipe Extractor (GPLv3) and ffmpeg (GPL), both AGPL-compatible. The redesign was inspired by [Kopuz](https://github.com/Kopuz-org/kopuz); none of its code was used.

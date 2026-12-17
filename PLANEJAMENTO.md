@@ -18,7 +18,7 @@ Ecossistema Lumen Connection: Hub (Next.js, em `d:\HubLumen\HubdaLumenConnection
 
 | Tema | Decisão |
 |---|---|
-| Papel | **Híbrido**: downloader standalone; integração/sync com desktop fica para a **fase 2** |
+| Papel | Downloader e player de música num app só, com sync com o desktop **(2.0, une o Lumen Music Mobile)** |
 | Plataforma | **Android primeiro** (iOS fora do escopo por ora) |
 | Distribuição | **APK direto via GitHub Releases** (Play Store descartada; F-Droid é pós-MVP) |
 | Público | Comunidade open-source |
@@ -28,8 +28,8 @@ Ecossistema Lumen Connection: Hub (Next.js, em `d:\HubLumen\HubdaLumenConnection
 | Features MVP | Download vídeo/áudio + fila; biblioteca/galeria + player; legendas + playlists; metadata Spotify |
 | Armazenamento | **MediaStore por padrão + pasta configurável via SAF** |
 | Entrada de links | Share sheet (intent SEND) + colar manual + detecção de clipboard |
-| Player | **Foreground apenas** no MVP (background/MediaSession/PiP ficam para 1.x) |
-| Min SDK | **API 26 (Android 8.0)**; compileSdk/targetSdk atual (35) |
+| Player | Vídeo em primeiro plano com PiP; música em segundo plano com MediaSession **(desde a 2.0)** |
+| Min SDK | **API 26 (Android 8.0)**; compileSdk 37, targetSdk 36 |
 | Repo/CI | Novo repo **`Lumen-Connection/lumen-stream-mobile`** + GitHub Actions gerando APK assinado em tag |
 | Idiomas | **PT-BR + EN** desde o MVP (`values/strings.xml` EN + `values-pt-rBR/`) |
 
@@ -128,7 +128,22 @@ Passos após extrair:
 
 ## 8. ESTADO ATUAL (atualizar sempre!)
 
-**Última atualização**: 2026-12-06
+**Última atualização**: 2026-12-17
+
+### 2.0.0 — branch `feat/v2-unificado`
+
+Une o Lumen Music Mobile a este app e refaz a interface. O que está acima e abaixo desta seção é histórico; em caso de conflito vale isto:
+
+- **Bancos**: `db/AppDatabase` (fila e histórico, v2, com migração a partir da 0.3) e `library/LibraryDatabase` (músicas, playlists, estado de reprodução). Nenhum usa migração destrutiva; os schemas ficam em `app/schemas`.
+- **Download**: `DownloadRunner` baixa e grava, `DownloadService` só mantém o processo vivo. Todo áudio baixado vira faixa da biblioteca; o histórico da 0.3 é importado uma vez.
+- **Player**: `PlayerController` (singleton) + `PlayerQueue` (regras puras, iguais às do desktop) + `PlaybackService` (MediaSession).
+- **Sync**: `sync/`, protocolo v1, o mesmo do Lumen Music. O servidor fica no Lumen Stream desktop (`src/sync`).
+- **Interface**: `ui/AppNav` (barra embaixo; trilho lateral a partir de 600 dp) e `ui/screens`. Cores em `ui/theme/Palettes.kt`, espelho de `src/ui/palettes.rs` do desktop: **mudou num, mude no outro**.
+- **Testes**: `./gradlew testDebugUnitTest` roda tudo na JVM, inclusive um passeio pelas telas que grava imagens em `app/build/outputs/telas`.
+- **Versões presas**: Compose 1.12 (BOM 2026.09) e Coil 3.6, porque as seguintes exigem compileSdk 37.1.
+- ⚠️ **Falta antes de publicar**: testar o APK de **release** num aparelho (download, música com a tela apagada, sync com o computador, atualização por cima da 0.3). Só houve testes na JVM.
+
+### Histórico até a 0.3.0
 
 - ✅ Entrevistas concluídas e decisões registradas (seção 2)
 - ✅ Plano aprovado pelo usuário

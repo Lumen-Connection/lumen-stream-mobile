@@ -13,7 +13,7 @@ import okhttp3.Request
 import java.io.IOException
 
 /**
- * Resolução de metadata do Spotify, portada do Lumen Stream Desktop
+ * Resolução de metadata do Spotify, portada do Volumen Desktop
  * (`src/download/download.rs`). Spotify é DRM: em vez de baixar do Spotify,
  * o app resolve os metadados publicamente (sem credenciais) e converte cada
  * faixa num alvo `ytsearch1:Artista - Faixa` que o yt-dlp busca no YouTube.
@@ -25,6 +25,9 @@ import java.io.IOException
 object SpotifyMetadata {
 
     data class SpotifyTrack(val searchTarget: String, val label: String)
+
+    /** Uma playlist ou álbum com o nome que tem no Spotify (nulo se não veio). */
+    data class Collection(val name: String?, val tracks: List<SpotifyTrack>)
 
     private val PLAYLIST_REGEX = Regex("""spotify\.com/(playlist|album)/([A-Za-z0-9]+)""")
 
@@ -49,17 +52,26 @@ object SpotifyMetadata {
         }.ifEmpty { throw IOException("No tracks found for Spotify URL") }
     }
 
+    /** Nome da playlist/álbum/faixa pelo oEmbed público. */
+    suspend fun collection(url: String): Collection = withContext(Dispatchers.IO) {
+        val tracks = resolve(url)
+        Collection(if (tracks.size > 1) oEmbedTitle(url.trim()) else null, tracks)
+    }
+
     private fun resolveTrack(url: String): SpotifyTrack? {
+        val title = oEmbedTitle(url) ?: return null
+        return SpotifyTrack("ytsearch1:$title", title)
+    }
+
+    private fun oEmbedTitle(url: String): String? {
         // Codificada: o "?si=..." do link de compartilhamento não pode virar
         // parâmetro do próprio oEmbed.
         val api = "https://open.spotify.com/oembed?url=" +
             java.net.URLEncoder.encode(url, Charsets.UTF_8.name())
         val body = httpGet(api, userAgent = null) ?: return null
-        val title = runCatching {
+        return runCatching {
             (Json.parseToJsonElement(body).jsonObject["title"] as? JsonPrimitive)?.content
-        }.getOrNull()?.trim().orEmpty()
-        if (title.isEmpty()) return null
-        return SpotifyTrack("ytsearch1:$title", title)
+        }.getOrNull()?.trim()?.takeIf { it.isNotEmpty() }
     }
 
     private fun fetchEmbedTracks(kind: String, id: String): List<SpotifyTrack> {
@@ -145,7 +157,7 @@ object SpotifyMetadata {
         }
         return runCatching {
             NewPipeDownloaderImpl.instance.client.newCall(builder.build()).execute().use { resp ->
-                if (!resp.isSuccessful) null else resp.body?.string()
+                if (!resp.isSuccessful) null else resp.body.string()
             }
         }.getOrNull()
     }

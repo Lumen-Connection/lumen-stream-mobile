@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- O nome no letreiro da marca. Original em assets/brand no repositório do desktop. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="484dp"
+    android:height="100dp"
+    android:viewportWidth="484"
+    android:viewportHeight="100">
+    <group android:translateX="0">
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M0 0H25V62L30 74 35 62V0H60V62L45 100H15L0 62Z" />
+    </group>
+    <group android:translateX="67">
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M28 0H32Q60 0 60 28V72Q60 100 32 100H28Q0 100 0 72V28Q0 0 28 0ZM25 22V78H35V22Z" />
+    </group>
+    <group android:translateX="134">
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M0 0H25V78H52V100H0Z" />
+    </group>
+    <group android:translateX="193">
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M0 0V72Q0 100 28 100H60V0H35V78H25V0Z" />
+    </group>
+    <group android:translateX="260">
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M0 100V0H66Q94 0 94 28V100H69V22H59V100H35V22H25V100Z" />
+    </group>
+    <group android:translateX="361">
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M56 0H26Q0 0 0 26V74Q0 100 26 100H56V78H25V60H50V40H25V22H56Z" />
+    </group>
+    <group android:translateX="424">
+        <path
+            android:fillColor="#FFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M0 100V0H32Q60 0 60 28V100H35V22H25V100Z" />
+    </group>
+</vector>

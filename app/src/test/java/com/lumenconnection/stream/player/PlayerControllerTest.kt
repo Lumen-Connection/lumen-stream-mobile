@@ -1,0 +1,136 @@
+package com.lumenconnection.stream.player
+
+import android.app.Application
+import android.content.Intent
+import android.media.AudioManager
+import android.os.Looper
+import androidx.media3.common.Player
+import com.lumenconnection.stream.Graph
+import com.lumenconnection.stream.TestGraph
+import com.lumenconnection.stream.library.TrackEntity
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
+import java.io.File
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import java.util.concurrent.TimeUnit
+
+/**
+ * O que os usuários do Lumen Music no celular relatavam: tocar por cima de outro
+ * app, seguir no alto-falante ao tirar o fone e parar com a tela apagada.
+ *
+ * Um teste só porque o player é único no processo.
+ */
+@RunWith(RobolectricTestRunner::class)
+class PlayerControllerTest {
+
+    @get:Rule val graph = TestGraph()
+
+    /**
+     * Um minuto de silêncio em WAV, que dispensa decodificador. O áudio simulado é
+     * consumido bem mais depressa que o relógio: com faixas de segundos, a fila
+     * acabava no meio de um passo.
+     */
+    private fun wav(name: String): File {
+        val samples = 8000 * 2 * SECONDS
+        val data = ByteBuffer.allocate(44 + samples).order(ByteOrder.LITTLE_ENDIAN).apply {
+            put("RIFF".toByteArray()); putInt(36 + samples); put("WAVEfmt ".toByteArray())
+            putInt(16); putShort(1); putShort(1); putInt(8000); putInt(16000); putShort(2); putShort(16)
+            put("data".toByteArray()); putInt(samples)
+        }
+        return File(graph.context.cacheDir, name).apply { parentFile?.mkdirs(); writeBytes(data.array()) }
+    }
+
+    /** "Anterior" só troca de faixa nos primeiros segundos; depois, reinicia a atual. */
+    private fun pressPrevious() {
+        PlayerController.seek(0)
+        PlayerController.sessionPlayer.seekToPreviousMediaItem()
+    }
+
+    private fun seekToEnd() = PlayerController.seek(SECONDS * 1000L - 500)
+
+    private fun track(title: String, path: String?) = runBlocking {
+        Graph.db.trackDao().byId(Graph.db.trackDao().insert(TrackEntity(title = title, filePath = path)))!!
+    }
+
+    /** Deixa o player e o banco trabalharem até a condição valer. */
+    private fun waitFor(what: String, condition: () -> Boolean) {
+        repeat(400) {
+            if (condition()) return
+            shadowOf(Looper.getMainLooper()).idleFor(20, TimeUnit.MILLISECONDS)
+            Thread.sleep(5)
+        }
+        val p = PlayerController.exoPlayer
+        throw AssertionError(
+            "não aconteceu: $what (estado ${p.playbackState}, tocar ${p.playWhenReady}, itens ${p.mediaItemCount}, " +
+                "faixa ${PlayerController.currentTrack.value?.title}, erro ${p.playerError})",
+            p.playerError,
+        )
+    }
+
+    @Test
+    fun `divide o som com o aparelho e emenda a fila`() {
+        val app = graph.context as Application
+        val audio = app.getSystemService(AudioManager::class.java)
+        val tracks = listOf("um #1", "dois", "tres").map { track(it, wav("$it.wav").absolutePath) }
+        PlayerController.ensureInitialized(app)
+        val player = PlayerController.exoPlayer
+        val session = PlayerController.sessionPlayer
+
+        PlayerController.playTrack(tracks[0], tracks.map { it.id }, "Teste")
+        waitFor("começar a tocar") { player.playbackState == Player.STATE_READY && player.playWhenReady }
+
+        // Foco de áudio pedido ao sistema, e respeitado quando outro app o toma.
+        val request = shadowOf(audio).lastAudioFocusRequest
+        assertNotNull("sem pedido de foco", request)
+        request.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_LOSS_TRANSIENT)
+        waitFor("pausar na ligação") { !player.isPlaying }
+        request.listener.onAudioFocusChange(AudioManager.AUDIOFOCUS_GAIN)
+        waitFor("voltar depois da ligação") { player.isPlaying }
+
+        // Fone desconectado: pausa.
+        app.sendBroadcast(Intent(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
+        waitFor("pausar ao tirar o fone") { !player.playWhenReady }
+        PlayerController.togglePlay()
+
+        // A seguinte já está carregada, e o sistema vê os dois botões acesos.
+        waitFor("carregar a próxima") { player.mediaItemCount == 2 }
+        assertTrue(session.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT))
+        assertTrue(session.isCommandAvailable(Player.COMMAND_SEEK_TO_PREVIOUS))
+
+        seekToEnd()
+        waitFor("emendar na segunda") { PlayerController.currentTrack.value?.title == "dois" }
+        session.seekToNext()
+        waitFor("avançar pelo botão do fone") { PlayerController.currentTrack.value?.title == "tres" }
+        waitFor("apagar o botão no fim") { !session.isCommandAvailable(Player.COMMAND_SEEK_TO_NEXT) }
+        pressPrevious()
+        waitFor("voltar pelo botão do fone") { PlayerController.currentTrack.value?.title == "dois" }
+
+        // A faixa acaba antes de a seguinte ser carregada: segue mesmo assim.
+        waitFor("carregar a última") { player.mediaItemCount == 2 }
+        player.removeMediaItem(1)
+        seekToEnd()
+        waitFor("seguir sem a próxima carregada") { PlayerController.currentTrack.value?.title == "tres" }
+        pressPrevious()
+        waitFor("voltar para a segunda") { PlayerController.currentTrack.value?.title == "dois" }
+
+        // Faixa que só existe no computador avisa e não derruba a que toca.
+        PlayerController.playTrack(track("longe", null), emptyList(), "")
+        assertEquals("longe", PlayerController.playbackError.value?.title)
+        assertTrue(PlayerController.playbackError.value!!.onlyOnComputer)
+        assertEquals("dois", PlayerController.currentTrack.value?.title)
+        assertFalse(player.mediaItemCount == 0)
+    }
+
+    private companion object {
+        const val SECONDS = 60
+    }
+}

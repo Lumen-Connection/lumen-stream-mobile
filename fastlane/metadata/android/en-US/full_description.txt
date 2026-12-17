@@ -1,0 +1,9 @@
+Paste a link, pick a format, and the file lands in your library. Music plays in the background, with playlists, likes and a queue.
+
+* Video and audio from sites supported by NewPipe Extractor and yt-dlp
+* Imports YouTube and Spotify playlists (songs are looked up on YouTube)
+* Notification, lock screen and headset controls
+* Syncs with Volumen on your computer over your own Wi-Fi
+* 48 themes and an accent colour of your choice
+
+Free and open (AGPL-3.0), no accounts, no telemetry.

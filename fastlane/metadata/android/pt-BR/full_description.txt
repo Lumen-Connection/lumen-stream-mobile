@@ -1,0 +1,9 @@
+Cole um link, escolha o formato e o arquivo entra na sua biblioteca. A música toca em segundo plano, com playlists, curtidas e fila.
+
+* Vídeo e áudio de sites compatíveis com NewPipe Extractor e yt-dlp
+* Importa playlists do YouTube e do Spotify (as músicas são buscadas no YouTube)
+* Controles na notificação, na tela de bloqueio e no fone
+* Sincroniza com o Volumen do computador pela sua rede Wi-Fi
+* 48 temas e cor de destaque à sua escolha
+
+Livre e aberto (AGPL-3.0), sem contas e sem telemetria.

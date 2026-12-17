@@ -4,10 +4,13 @@ import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.util.Log
-import coil.ImageLoader
-import coil.ImageLoaderFactory
-import coil.decode.VideoFrameDecoder
+import coil3.ImageLoader
+import coil3.PlatformContext
+import coil3.SingletonImageLoader
+import coil3.request.crossfade
+import coil3.video.VideoFrameDecoder
 import com.lumenconnection.stream.extractor.NewPipeDownloaderImpl
+import com.lumenconnection.stream.extractor.YtDlpEngine
 import com.yausername.ffmpeg.FFmpeg
 import com.yausername.youtubedl_android.YoutubeDL
 import kotlinx.coroutines.CoroutineScope
@@ -18,24 +21,22 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import com.lumenconnection.stream.extractor.YtDlpEngine
 import org.schabi.newpipe.extractor.NewPipe
 
-class LumenApp : Application(), ImageLoaderFactory {
+class LumenApp : Application(), SingletonImageLoader.Factory {
 
-    val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    sealed interface YtDlpState {
+        data object Starting : YtDlpState
+        data object Ready : YtDlpState
 
-    @Volatile
-    var ytDlpReady: Boolean = false
-        private set
+        /** Exibido na tela de downloads com "Tentar de novo". */
+        data class Failed(val message: String) : YtDlpState
+    }
 
-    /**
-     * Erro da inicialização do yt-dlp/ffmpeg, exibido na Home com "Tentar de
-     * novo". Antes a falha só ia para o logcat e o app seguia com o NewPipe
-     * sem avisar — e tudo que exige yt-dlp falhava com uma mensagem crua.
-     */
-    private val _ytDlpInitError = MutableStateFlow<String?>(null)
-    val ytDlpInitError: StateFlow<String?> = _ytDlpInitError.asStateFlow()
+    private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
+    private val _ytDlp = MutableStateFlow<YtDlpState>(YtDlpState.Starting)
+    val ytDlp: StateFlow<YtDlpState> = _ytDlp.asStateFlow()
 
     override fun onCreate() {
         super.onCreate()
@@ -44,26 +45,36 @@ class LumenApp : Application(), ImageLoaderFactory {
         createNotificationChannels()
         // Python + yt-dlp + ffmpeg são pesados: inicializa fora da main thread
         initYtDlp()
+        appScope.launch(Dispatchers.IO) { importHistory() }
     }
 
     /** Inicializa yt-dlp + ffmpeg; pode ser chamada de novo após uma falha. */
     fun initYtDlp() {
-        if (ytDlpReady) return
-        _ytDlpInitError.value = null
+        if (_ytDlp.value == YtDlpState.Ready) return
+        _ytDlp.value = YtDlpState.Starting
         appScope.launch(Dispatchers.IO) {
             try {
                 YoutubeDL.getInstance().init(this@LumenApp)
                 FFmpeg.getInstance().init(this@LumenApp)
-                ytDlpReady = true
+                _ytDlp.value = YtDlpState.Ready
             } catch (t: Throwable) {
                 // Throwable, não Exception: falhas de <clinit> chegam como Error
                 // e derrubariam o app inteiro. Sem yt-dlp o NewPipe ainda atende.
-                Log.e("LumenApp", "yt-dlp init failed", t)
-                _ytDlpInitError.value = t.message ?: t.javaClass.simpleName
+                Log.e(TAG, "yt-dlp init failed", t)
+                _ytDlp.value = YtDlpState.Failed(t.message ?: t.javaClass.simpleName)
                 return@launch
             }
             dailyYtDlpUpdate()
         }
+    }
+
+    /**
+     * Espera a inicialização. Na primeira abertura o Python leva alguns segundos
+     * para ser extraído, e um link compartilhado nesse intervalo falhava na hora.
+     */
+    suspend fun awaitYtDlp() {
+        val state = ytDlp.first { it != YtDlpState.Starting }
+        if (state is YtDlpState.Failed) throw IllegalStateException("yt-dlp failed to initialize: ${state.message}")
     }
 
     /**
@@ -77,24 +88,32 @@ class LumenApp : Application(), ImageLoaderFactory {
         if (YtDlpEngine.update(this)) settings.setLastYtDlpUpdate(now)
     }
 
+    /** Uma vez só: depois disso, uma música apagada da biblioteca não pode voltar. */
+    private suspend fun importHistory() {
+        if (Graph.settings.historyImported()) return
+        runCatching { Graph.library.importHistory(Graph.downloads.mediaDao().allAudio()) }
+            .onSuccess { Graph.settings.setHistoryImported() }
+            .onFailure { Log.e(TAG, "could not bring old audio downloads into the library", it) }
+    }
+
     private fun createNotificationChannels() {
-        val manager = getSystemService(NotificationManager::class.java)
-        manager.createNotificationChannel(
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
             NotificationChannel(
                 CHANNEL_DOWNLOADS,
                 getString(R.string.notif_channel_downloads),
-                NotificationManager.IMPORTANCE_LOW
+                NotificationManager.IMPORTANCE_LOW,
             )
         )
     }
 
-    override fun newImageLoader(): ImageLoader =
-        ImageLoader.Builder(this)
+    override fun newImageLoader(context: PlatformContext): ImageLoader =
+        ImageLoader.Builder(context)
             .components { add(VideoFrameDecoder.Factory()) }
             .crossfade(true)
             .build()
 
     companion object {
+        private const val TAG = "LumenApp"
         const val CHANNEL_DOWNLOADS = "downloads"
         private const val DAY_MS = 24L * 60 * 60 * 1000
     }

@@ -25,6 +25,18 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Run unit tests
+        run: ./gradlew testDebugUnitTest --no-daemon
+
+      # Uma imagem de cada tela, para revisar mudanças visuais sem instalar nada.
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: telas
+          path: app/build/outputs/telas/*.png
+          if-no-files-found: ignore
+
       - name: Build debug APK
         run: ./gradlew assembleDebug --no-daemon
 

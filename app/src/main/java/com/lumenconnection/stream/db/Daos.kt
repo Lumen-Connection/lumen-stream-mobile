@@ -25,6 +25,9 @@ interface MediaDao {
     @Query("SELECT * FROM media WHERE id = :id")
     suspend fun byId(id: Long): MediaItem?
 
+    @Query("SELECT * FROM media WHERE kind = 'audio'")
+    suspend fun allAudio(): List<MediaItem>
+
     @Insert
     suspend fun insert(item: MediaItem): Long
 
@@ -49,11 +52,21 @@ interface DownloadDao {
     @Insert
     suspend fun insert(task: DownloadTask): Long
 
+    @Insert
+    suspend fun insertAll(tasks: List<DownloadTask>)
+
+    @Query("SELECT COUNT(*) FROM downloads WHERE status IN ('QUEUED','RUNNING','PROCESSING')")
+    fun observeActiveCount(): Flow<Int>
+
     @Update
     suspend fun update(task: DownloadTask)
 
     @Query("UPDATE downloads SET status = :status, error = :error WHERE id = :id")
     suspend fun setStatus(id: Long, status: String, error: String? = null)
+
+    /** Quem ainda não começou é cancelado aqui mesmo; o que está rodando para sozinho. */
+    @Query("UPDATE downloads SET status = 'CANCELLED' WHERE id = :id AND status = 'QUEUED'")
+    suspend fun cancelQueued(id: Long)
 
     @Query("UPDATE downloads SET progress = :progress, status = :status, engine = :engine, title = :title WHERE id = :id")
     suspend fun setProgress(id: Long, progress: Float, status: String, engine: String?, title: String?)

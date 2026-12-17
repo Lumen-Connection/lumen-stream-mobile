@@ -5,154 +5,126 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lumenconnection.stream.BuildConfig
 import com.lumenconnection.stream.Graph
 import com.lumenconnection.stream.R
 import com.lumenconnection.stream.ui.theme.Lumen
+import com.lumenconnection.stream.ui.theme.LumenText
 import com.lumenconnection.stream.update.AppUpdater
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
 /**
  * Inicia o download + instalação. Sem a permissão "instalar apps desconhecidos"
  * para este app, abre a tela do sistema onde o usuário a concede.
  */
-private fun startUpdate(context: Context, launch: (suspend () -> Unit) -> Unit) {
-    val pm = context.packageManager
-    if (!pm.canRequestPackageInstalls()) {
+private fun startUpdate(context: Context, scope: CoroutineScope) {
+    if (!context.packageManager.canRequestPackageInstalls()) {
         context.startActivity(
-            Intent(
-                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                Uri.parse("package:${context.packageName}"),
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         )
         return
     }
-    launch { AppUpdater.downloadAndInstall(context.applicationContext) }
+    scope.launch { AppUpdater.downloadAndInstall(context.applicationContext) }
 }
 
-/** Aviso na Home quando há versão nova (par da faixa do desktop). */
-@OptIn(ExperimentalLayoutApi::class)
+/** Aviso no Início quando há versão nova (par da faixa do desktop). */
 @Composable
 fun UpdateBanner() {
-    val c = Lumen.colors
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val state by AppUpdater.state.collectAsState()
-    val skipped by Graph.settings.skippedVersion.collectAsState(initial = "")
-    var closed by remember { mutableStateOf(false) }
+    val state by AppUpdater.state.collectAsStateWithLifecycle()
+    // Nulo até ser lido, para a versão pulada não piscar na tela ao abrir.
+    val skipped by Graph.settings.skippedVersion.collectAsStateWithLifecycle(null)
+    var closed by rememberSaveable { mutableStateOf(false) }
 
     when (val s = state) {
         is AppUpdater.State.Available -> {
-            if (closed || s.info.version == skipped) return
+            if (closed || skipped == null || s.info.version == skipped) return
             LumenCard {
-                SectionLabel(stringResource(R.string.update_available_title, s.info.version))
-                Spacer(Modifier.height(4.dp))
+                Text(stringResource(R.string.update_available_title, s.info.version), style = LumenText.body)
                 Text(
                     stringResource(R.string.update_available_body, BuildConfig.VERSION_NAME),
-                    color = c.textMuted,
-                    fontSize = 13.sp,
+                    style = LumenText.small,
+                    modifier = Modifier.padding(bottom = 10.dp),
                 )
-                Spacer(Modifier.height(10.dp))
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    AccentButton(
-                        text = stringResource(R.string.update_now),
-                        onClick = { startUpdate(context) { block -> scope.launch { block() } } },
-                    )
+                Buttons {
+                    LumenButton(stringResource(R.string.update_now), { startUpdate(context, scope) })
                     if (s.info.pageUrl.isNotEmpty()) {
-                        GhostButton(
-                            text = stringResource(R.string.update_whats_new),
-                            onClick = {
-                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(s.info.pageUrl)))
-                            },
+                        LumenButton(
+                            stringResource(R.string.update_whats_new),
+                            { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(s.info.pageUrl))) },
+                            kind = ButtonKind.Soft,
                         )
                     }
-                    GhostButton(
-                        text = stringResource(R.string.update_skip),
-                        onClick = { scope.launch { Graph.settings.setSkippedVersion(s.info.version) } },
+                    LumenButton(
+                        stringResource(R.string.update_skip),
+                        { scope.launch { Graph.settings.setSkippedVersion(s.info.version) } },
+                        kind = ButtonKind.Soft,
                     )
-                    GhostButton(text = stringResource(R.string.update_later), onClick = { closed = true })
+                    LumenButton(stringResource(R.string.update_later), { closed = true }, kind = ButtonKind.Soft)
                 }
             }
-            Spacer(Modifier.height(14.dp))
         }
-        is AppUpdater.State.Downloading -> {
-            LumenCard {
-                SectionLabel(stringResource(R.string.update_downloading, s.version))
-                Spacer(Modifier.height(10.dp))
-                LinearProgressIndicator(
-                    progress = { s.progress },
-                    modifier = Modifier.fillMaxWidth(),
-                    color = c.accent,
-                    trackColor = c.bgInput,
-                )
-            }
-            Spacer(Modifier.height(14.dp))
-        }
-        is AppUpdater.State.Installing -> {
-            LumenCard {
-                SectionLabel(stringResource(R.string.update_installing, s.version))
-            }
-            Spacer(Modifier.height(14.dp))
+        is AppUpdater.State.Downloading -> LumenCard { Progress(s) }
+        is AppUpdater.State.Installing -> LumenCard {
+            Text(stringResource(R.string.update_installing, s.version), style = LumenText.body)
         }
         else -> Unit
     }
 }
 
-/** Cartão "Atualizações do app" em Configurações. */
+@Composable
+private fun ColumnScope.Progress(state: AppUpdater.State.Downloading) {
+    Text(stringResource(R.string.update_downloading, state.version), style = LumenText.body)
+    ProgressLine(state.progress, Modifier.padding(top = 10.dp))
+}
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun UpdateSettingsCard(switch: @Composable (String, Boolean, (Boolean) -> Unit) -> Unit) {
-    val c = Lumen.colors
+private fun Buttons(content: @Composable () -> Unit) = FlowRow(
+    horizontalArrangement = Arrangement.spacedBy(8.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+) { content() }
+
+/** Cartão "Atualizações do app" em Ajustes. */
+@Composable
+fun UpdateSettingsCard(onAutoCheck: (Boolean) -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val state by AppUpdater.state.collectAsState()
-    val auto by Graph.settings.autoCheckUpdates.collectAsState(initial = true)
+    val state by AppUpdater.state.collectAsStateWithLifecycle()
+    val auto by Graph.settings.autoCheckUpdates.collectAsStateWithLifecycle(true)
+    val busy = state is AppUpdater.State.Checking || state is AppUpdater.State.Downloading ||
+        state is AppUpdater.State.Installing
 
     LumenCard {
-        SectionLabel(stringResource(R.string.update_section))
-        Spacer(Modifier.height(6.dp))
-        Text(
-            stringResource(R.string.update_installed_version, BuildConfig.VERSION_NAME),
-            color = c.text,
-            fontSize = 14.sp,
+        Text(stringResource(R.string.update_section), style = LumenText.body)
+        Text(stringResource(R.string.update_installed_version, BuildConfig.VERSION_NAME), style = LumenText.small)
+        SwitchRow(
+            stringResource(R.string.update_auto_check), auto, stringResource(R.string.update_privacy), onAutoCheck,
         )
-        Spacer(Modifier.height(6.dp))
-        switch(stringResource(R.string.update_auto_check), auto) { v ->
-            scope.launch { Graph.settings.setAutoCheckUpdates(v) }
-        }
-        Text(stringResource(R.string.update_privacy), color = c.textMuted, fontSize = 12.sp)
-        Spacer(Modifier.height(10.dp))
-        val busy = state is AppUpdater.State.Checking ||
-            state is AppUpdater.State.Downloading ||
-            state is AppUpdater.State.Installing
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-            GhostButton(
-                text = stringResource(R.string.update_check_now),
+        Buttons {
+            LumenButton(
+                stringResource(R.string.update_check_now),
+                kind = ButtonKind.Soft,
                 enabled = !busy,
                 onClick = {
                     scope.launch {
@@ -162,29 +134,21 @@ fun UpdateSettingsCard(switch: @Composable (String, Boolean, (Boolean) -> Unit) 
                     }
                 },
             )
-            (state as? AppUpdater.State.Available)?.let { s ->
-                AccentButton(
-                    text = stringResource(R.string.update_to, s.info.version),
-                    onClick = { startUpdate(context) { block -> scope.launch { block() } } },
-                )
+            (state as? AppUpdater.State.Available)?.let {
+                LumenButton(stringResource(R.string.update_to, it.info.version), { startUpdate(context, scope) })
             }
         }
         val status = when (val s = state) {
             AppUpdater.State.Checking -> stringResource(R.string.update_checking)
             AppUpdater.State.UpToDate -> stringResource(R.string.update_up_to_date)
-            is AppUpdater.State.Downloading ->
-                stringResource(R.string.update_downloading, s.version) + " ${(s.progress * 100).toInt()}%"
             is AppUpdater.State.Installing -> stringResource(R.string.update_installing, s.version)
             is AppUpdater.State.Error -> stringResource(R.string.update_failed, s.message)
             else -> null
         }
-        status?.let {
-            Spacer(Modifier.height(8.dp))
-            Text(
-                it,
-                color = if (state is AppUpdater.State.Error) c.danger else c.textMuted,
-                fontSize = 13.sp,
-            )
+        (state as? AppUpdater.State.Downloading)?.let { Progress(it) }
+        if (status != null) {
+            val ink = if (state is AppUpdater.State.Error) Lumen.colors.danger else Lumen.colors.muted
+            Text(status, style = LumenText.small.copy(color = ink), modifier = Modifier.padding(top = 8.dp))
         }
     }
 }

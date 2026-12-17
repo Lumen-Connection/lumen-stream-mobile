@@ -68,6 +68,9 @@ object AppUpdater {
     val state: StateFlow<State> = _state.asStateFlow()
 
     private val http by lazy { OkHttpClient() }
+
+    /** Trocado só nos testes, por um servidor local com um release falso. */
+    internal var latestUrl = "https://api.github.com/repos/$REPO/releases/latest"
     private val userAgent = "lumen-stream-mobile-updater/${BuildConfig.VERSION_NAME}"
 
     // ---- lógica pura (testável) ----
@@ -173,13 +176,13 @@ object AppUpdater {
 
     private suspend fun fetchLatest(): ReleaseInfo = withContext(Dispatchers.IO) {
         val req = Request.Builder()
-            .url("https://api.github.com/repos/$REPO/releases/latest")
+            .url(latestUrl)
             .header("Accept", "application/vnd.github+json")
             .header("User-Agent", userAgent)
             .build()
         http.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) throw IOException("GitHub HTTP ${resp.code}")
-            parseRelease(resp.body?.string().orEmpty())
+            parseRelease(resp.body.string())
         }
     }
 
@@ -187,7 +190,7 @@ object AppUpdater {
         val req = Request.Builder().url(url).header("User-Agent", userAgent).build()
         http.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
-            return resp.body?.string().orEmpty()
+            return resp.body.string()
         }
     }
 
@@ -225,7 +228,7 @@ object AppUpdater {
         val req = Request.Builder().url(asset.url).header("User-Agent", userAgent).build()
         http.newCall(req).execute().use { resp ->
             if (!resp.isSuccessful) throw IOException("HTTP ${resp.code}")
-            val body = resp.body ?: throw IOException("Empty response")
+            val body = resp.body
             val total = body.contentLength().takeIf { it > 0 } ?: asset.size.coerceAtLeast(1)
             var done = 0L
             var lastEmit = -1
@@ -273,6 +276,10 @@ object AppUpdater {
         if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) {
             _state.value = State.Error(message ?: "Install failed ($status)")
         }
+    }
+
+    internal fun resetForTest() {
+        _state.value = State.Idle
     }
 
     /** Limpa um erro exibido (ex.: usuário cancelou a confirmação do sistema). */
