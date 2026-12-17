@@ -7,7 +7,7 @@ import org.junit.Test
 class ProgressThrottleTest {
 
     private var now = 0L
-    private val throttle = DownloadService.ProgressThrottle { now }
+    private val throttle = ProgressThrottle { now }
 
     @Test
     fun firstTickAlwaysEmits() {
@@ -33,7 +33,7 @@ class ProgressThrottleTest {
     @Test
     fun intervalElapsedEmitsEvenWithoutProgress() {
         throttle.shouldEmit(0.10f)
-        now += DownloadService.ProgressThrottle.MIN_INTERVAL_MS
+        now += ProgressThrottle.MIN_INTERVAL_MS
         assertTrue(throttle.shouldEmit(0.10f))
     }
 

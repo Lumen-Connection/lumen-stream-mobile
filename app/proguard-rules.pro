@@ -2,6 +2,7 @@
 -keep class org.schabi.newpipe.extractor.** { *; }
 -keep class org.mozilla.javascript.** { *; }
 -dontwarn org.mozilla.javascript.**
+-keep class org.mozilla.classfile.** { *; }
 -dontwarn javax.annotation.**
 
 # youtubedl-android
@@ -19,3 +20,18 @@
 # OkHttp
 -dontwarn okhttp3.**
 -dontwarn okio.**
+-dontwarn org.conscrypt.**
+
+# kotlinx.serialization: os serializers das mensagens do sync são achados por reflexão
+-keepattributes *Annotation*, InnerClasses
+-dontnote kotlinx.serialization.**
+-keep,includedescriptorclasses class com.lumenconnection.stream.**$$serializer { *; }
+-keepclassmembers class com.lumenconnection.stream.** {
+    *** Companion;
+}
+-keepclasseswithmembers class com.lumenconnection.stream.** {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+
+# Room
+-keep class * extends androidx.room.RoomDatabase { <init>(); }

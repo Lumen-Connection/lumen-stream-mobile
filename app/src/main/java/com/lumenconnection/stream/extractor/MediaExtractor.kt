@@ -5,7 +5,8 @@ enum class DownloadFormat {
     VIDEO_720,
     AUDIO_BEST,
     AUDIO_MP3,
-    AUDIO_OPUS;
+    AUDIO_OPUS,
+    GIF;
 
     val isAudio: Boolean
         get() = this == AUDIO_BEST || this == AUDIO_MP3 || this == AUDIO_OPUS
@@ -17,7 +18,7 @@ enum class DownloadFormat {
      * vídeo + áudio separados, o que o yt-dlp faz com o ffmpeg embarcado.
      */
     val needsYtDlp: Boolean
-        get() = this == AUDIO_MP3 || this == AUDIO_OPUS || this == VIDEO_BEST || this == VIDEO_720
+        get() = this != AUDIO_BEST
 }
 
 /** Resultado da extração via NewPipe: URLs diretas para download HTTP. */

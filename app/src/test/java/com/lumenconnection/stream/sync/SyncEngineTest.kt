@@ -1,0 +1,170 @@
+package com.lumenconnection.stream.sync
+
+import android.graphics.Bitmap
+import com.lumenconnection.stream.Graph
+import com.lumenconnection.stream.TestGraph
+import com.lumenconnection.stream.config.PairedServer
+import com.lumenconnection.stream.util.TrackNaming
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
+import okio.Buffer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
+import java.io.ByteArrayOutputStream
+import java.io.File
+
+/** O protocolo inteiro contra um computador de mentira que fala HTTP de verdade. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class SyncEngineTest {
+
+    @get:Rule val graph = TestGraph()
+    private val server = MockWebServer()
+    private val audio = ByteArray(5000) { it.toByte() }
+    private val seen = mutableListOf<RecordedRequest>()
+    private var library = snapshot()
+    private var libraryCode = 200
+
+    private fun snapshot(mtime: Long = 1, tracks: String? = null) = """{"serverId":"pc","proto":1,"generatedAt":1,
+        "playlists":[{"id":10,"name":"Rock","hasCoverImage":true,"sortMode":"title"}],
+        "tracks":${tracks ?: """[{"id":1,"title":"Faixa #1","artist":"Banda","liked":true,"likedAt":5,"playCount":3,
+            "fileSize":5000,"fileMtime":$mtime},{"id":2,"title":"Sumida","missing":true}]"""},
+        "playlistTracks":[{"playlistId":10,"trackId":1,"position":1024},{"playlistId":10,"trackId":2,"position":2048}],
+        "playbackState":{"currentTrackId":1,"positionMs":42000,"contextName":"Rock"}}"""
+
+    @Before
+    fun setUp() {
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                synchronized(seen) { seen += request }
+                val path = request.url.encodedPath
+                return when {
+                    path == "/v1/library" -> MockResponse(code = libraryCode, body = library)
+                    path == "/v1/push" -> MockResponse(body = """{"createdPlaylists":[],"skipped":[]}""")
+                    path == "/v1/tracks/1/file" ->
+                        MockResponse.Builder().body(Buffer().write(audio)).build()
+                    path == "/v1/playlists/10/cover" ->
+                        MockResponse.Builder().body(Buffer().write(png())).build()
+                    else -> MockResponse(code = 404)
+                }
+            }
+        }
+        server.start()
+        runBlocking {
+            Graph.settings.savePairedServer(PairedServer("pc", "PC", server.hostName, server.port, "segredo"))
+            Graph.settings.setSyncAllPlaylists(true)
+            Graph.settings.saveDesktopPlayback(null)
+        }
+    }
+
+    @After fun tearDown() = server.close()
+
+    private fun png(): ByteArray = ByteArrayOutputStream().also {
+        Bitmap.createBitmap(64, 36, Bitmap.Config.ARGB_8888).compress(Bitmap.CompressFormat.PNG, 100, it)
+    }.toByteArray()
+
+    private fun sync() = runBlocking { assertTrue(SyncEngine.syncNow(graph.context)) }
+
+    private fun paths() = seen.map { it.url.encodedPath }
+
+    @Test
+    fun `biblioteca, capa e audio chegam inteiros`() = runBlocking {
+        sync()
+        assertTrue(SyncEngine.state.value is SyncEngine.State.Done)
+        assertTrue(seen.all { it.headers["X-Lumen-Token"] == "segredo" })
+
+        val track = Graph.db.trackDao().byRemoteId(1)!!
+        val file = File(track.filePath!!)
+        assertTrue(file.readBytes().contentEquals(audio))
+        // O "#" do nome não pode cortar o endereço na hora de tocar.
+        assertTrue(track.mediaUri()!!.path!!.endsWith("Banda - Faixa #1 [1].audio"))
+        assertTrue(track.liked)
+
+        val playlist = Graph.db.playlistDao().byRemoteId(10)!!
+        assertTrue(File(playlist.coverImagePath).length() > 0)
+        assertEquals(2, Graph.db.playlistTrackDao().orderedTrackIds(playlist.id).size)
+        assertEquals(42_000L, Graph.settings.desktopPlayback.first()!!.positionMs)
+
+        // Uma segunda vez não baixa nada de novo.
+        seen.clear()
+        sync()
+        assertFalse(paths().any { it.endsWith("/file") || it.endsWith("/cover") })
+    }
+
+    @Test
+    fun `arquivo trocado no computador desce de novo`() {
+        sync()
+        seen.clear()
+        library = snapshot(mtime = 2)
+        sync()
+        assertTrue("/v1/tracks/1/file" in paths())
+    }
+
+    @Test
+    fun `musica editada aqui continua editada depois de sincronizar`() = runBlocking {
+        sync()
+        val pc = File(graph.context.filesDir, "covers/do-pc.jpg").apply { parentFile?.mkdirs(); writeBytes(png()) }
+        Graph.db.trackDao().setCover(Graph.db.trackDao().byRemoteId(1)!!.id, pc.path)
+        val before = Graph.db.trackDao().byRemoteId(1)!!
+        val mine = File(graph.context.filesDir, "covers/minha.jpg").apply { parentFile?.mkdirs(); writeBytes(png()) }
+        assertEquals(before.coverPath, Graph.library.editTrack(before.id, "Meu nome", "Eu", mine.path))
+        library = snapshot(mtime = 2) // e o arquivo ainda mudou no computador
+        sync()
+        val after = Graph.db.trackDao().byRemoteId(1)!!
+        assertEquals(listOf("Meu nome", "Eu", mine.path), listOf(after.title, after.artist, after.coverPath))
+        assertTrue(mine.exists())
+        assertTrue("/v1/tracks/1/file" in paths())
+    }
+
+    @Test
+    fun `curtida feita aqui vai para o computador e nao e desfeita`() = runBlocking {
+        sync()
+        val id = Graph.db.trackDao().byRemoteId(1)!!.id
+        Graph.library.toggleLike(id)
+        seen.clear()
+        sync()
+        val push = seen.single { it.url.encodedPath == "/v1/push" }.body!!.utf8()
+        assertTrue(push, """"trackId":1,"liked":false""" in push)
+    }
+
+    @Test
+    fun `sumiu no computador some daqui, mas o que e do celular fica`() = runBlocking {
+        val mine = Graph.library.addDownloaded(TrackNaming.Name("Eu", "Minha"), "content://a/1", 0, "")
+        sync()
+        val file = File(Graph.db.trackDao().byRemoteId(1)!!.filePath!!)
+        library = snapshot(tracks = "[]")
+        sync()
+        assertNull(Graph.db.trackDao().byRemoteId(1))
+        assertFalse(file.exists())
+        assertEquals("Minha", Graph.db.trackDao().byId(mine)!!.title)
+    }
+
+    @Test
+    fun `aparelho revogado desfaz o pareamento`() = runBlocking {
+        libraryCode = 401
+        sync()
+        assertEquals(SyncEngine.State.Failed(SyncEngine.Reason.UNAUTHORIZED), SyncEngine.state.value)
+        assertNull(Graph.settings.pairedServer.first())
+    }
+
+    @Test
+    fun `computador desligado e falha de rede e mantem o pareamento`() = runBlocking {
+        server.close()
+        sync()
+        assertEquals(SyncEngine.State.Failed(SyncEngine.Reason.NETWORK), SyncEngine.state.value)
+        assertEquals("PC", Graph.settings.pairedServer.first()!!.name)
+    }
+}

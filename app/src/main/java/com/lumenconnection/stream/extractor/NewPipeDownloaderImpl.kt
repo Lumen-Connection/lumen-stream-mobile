@@ -34,7 +34,7 @@ class NewPipeDownloaderImpl private constructor(val client: OkHttpClient) : Down
             response.code,
             response.message,
             response.headers.toMultimap(),
-            response.body?.string(),
+            response.body.string(),
             response.request.url.toString(),
         )
     }

@@ -10,14 +10,17 @@ data class MediaItem(
     val uploader: String? = null,
     val sourceUrl: String,
     val contentUri: String,
-    val kind: String,              // "video" | "audio"
+    val kind: String,              // "video" | "audio" | "image"
     val mimeType: String? = null,
     val thumbnailUrl: String? = null,
     val durationSec: Long? = null,
     val tags: String = "",
     val favorite: Boolean = false,
     val createdAt: Long = System.currentTimeMillis(),
-)
+) {
+    val isAudio: Boolean get() = kind == "audio"
+    val isImage: Boolean get() = kind == "image"
+}
 
 object DownloadStatus {
     const val QUEUED = "QUEUED"
@@ -38,5 +41,7 @@ data class DownloadTask(
     val progress: Float = 0f,
     val error: String? = null,
     val engine: String? = null,    // "newpipe" | "yt-dlp"
+    /** Playlist da biblioteca onde a faixa entra quando terminar; só vale para áudio. */
+    val playlistId: Long? = null,
     val createdAt: Long = System.currentTimeMillis(),
 )

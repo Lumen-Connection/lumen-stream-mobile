@@ -10,7 +10,7 @@ import java.io.RandomAccessFile
 
 /**
  * Download HTTP com retomada (Range) e rate limiting — semântica portada do
- * queue.rs do Lumen Stream Desktop.
+ * queue.rs do Volumen Desktop.
  */
 object HttpDownloader {
 
@@ -21,12 +21,14 @@ object HttpDownloader {
         dest: File,
         rateLimitKbps: Int,
         isCancelled: () -> Boolean,
+        accept: String? = null,
         onProgress: (Float) -> Unit,
     ) = withContext(Dispatchers.IO) {
         val existing = if (dest.exists()) dest.length() else 0L
         val builder = Request.Builder()
             .url(url)
             .header("User-Agent", NewPipeDownloaderImpl.USER_AGENT)
+        if (accept != null) builder.header("Accept", accept)
         if (existing > 0) builder.header("Range", "bytes=$existing-")
 
         val client = NewPipeDownloaderImpl.instance.client
@@ -34,7 +36,7 @@ object HttpDownloader {
             if (!response.isSuccessful) throw IOException("HTTP ${response.code} for $url")
 
             val resumed = response.code == 206
-            val body = response.body ?: throw IOException("empty body")
+            val body = response.body
             val total = if (resumed) existing + body.contentLength() else body.contentLength()
             var written = if (resumed) existing else 0L
 

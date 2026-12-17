@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.LumenStream" parent="android:Theme.Material.NoActionBar">
-        <item name="android:windowBackground">@color/lumen_background</item>
-        <item name="android:statusBarColor">@color/lumen_background</item>
+    <!-- As barras do sistema ficam por conta do enableEdgeToEdge e do tema do app. -->
+    <style name="Theme.Volumen" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/volumen_background</item>
     </style>
 </resources>
