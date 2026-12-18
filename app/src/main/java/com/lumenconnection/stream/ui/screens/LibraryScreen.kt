@@ -1,5 +1,6 @@
 package com.lumenconnection.stream.ui.screens
 
+import com.lumenconnection.stream.ui.ScreenHeading
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -126,11 +127,7 @@ fun LibraryScreen(open: (String) -> Unit) {
             Modifier.padding(start = Lumen.dimens.margin, end = 4.dp, top = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                stringResource(R.string.nav_library),
-                style = LumenText.display,
-                modifier = Modifier.weight(1f).semantics { heading() },
-            )
+            ScreenHeading(stringResource(R.string.nav_library), Modifier.weight(1f))
             Box {
                 IconAction(Icons.Rounded.Add, stringResource(R.string.library_add), tint = Lumen.colors.text) {
                     adding = true

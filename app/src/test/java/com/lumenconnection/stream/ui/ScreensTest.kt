@@ -1,5 +1,8 @@
 package com.lumenconnection.stream.ui
 
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -244,9 +247,39 @@ class ScreensTest {
         compose.onNode(hasText(s(R.string.song_edit_note))).assertExists()
     }
 
+    @Test
+    fun `enquadrar a capa arrastando`() {
+        var frame by androidx.compose.runtime.mutableStateOf(com.lumenconnection.stream.media.CoverFrame())
+        // Imagem deitada: sobra para os lados, então arrastar tem efeito.
+        val wide = Bitmap.createBitmap(600, 300, Bitmap.Config.ARGB_8888)
+        Canvas(wide).apply {
+            drawColor(0xFF1B4965.toInt())
+            drawCircle(150f, 150f, 110f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE8A44A.toInt() })
+        }
+        compose.setContent {
+            LumenTheme(Appearance(mode = ThemeMode.DARK, reduceMotion = true)) {
+                androidx.compose.foundation.layout.Column(
+                    androidx.compose.ui.Modifier.background(com.lumenconnection.stream.ui.theme.Lumen.colors.bg).padding(24.dp),
+                ) { CoverFramer(wide.asImageBitmap(), frame) { frame = it } }
+            }
+        }
+        compose.onNode(hasContentDescription(s(R.string.cover_frame_hint))).performTouchInput { swipeRight() }
+        compose.waitForIdle()
+        org.junit.Assert.assertTrue("arrastar para a direita mostra a esquerda: $frame", frame.x < 0.5f)
+        shot("45-enquadrar-capa")
+    }
+
     private fun back() {
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         settle()
+    }
+
+    @Test
+    fun `no inicio da para editar a musica`() {
+        show(Appearance(mode = ThemeMode.DARK))
+        tap(s(R.string.action_more_for, "Maré alta"))
+        shot("02b-inicio-menu")
+        compose.onNode(hasText(s(R.string.song_edit))).assertExists()
     }
 
     @Test

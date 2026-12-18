@@ -1,5 +1,8 @@
 package com.lumenconnection.stream.ui
 
+import android.graphics.Bitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import com.lumenconnection.stream.media.CoverFrame
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -114,12 +117,40 @@ fun EditTrackDialog(track: TrackEntity, onDismiss: () -> Unit) {
     var failed by remember { mutableStateOf(false) }
     // Capas escolhidas e depois trocadas, ou abandonadas no Cancelar: não ficam no disco.
     val picked = remember { mutableListOf<String>() }
+    // Imagem escolhida e o último enquadramento, para ajustar de novo.
+    var source by remember { mutableStateOf<Bitmap?>(null) }
+    var frame by remember { mutableStateOf(CoverFrame()) }
+    var framing by remember { mutableStateOf(false) }
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
         if (uri != null) scope.launch {
-            val saved = copyCover(context, uri)
-            failed = saved == null
-            saved?.let { picked += it; cover = it }
+            val bitmap = withContext(Dispatchers.IO) {
+                runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }
+                    .getOrNull()?.let(CoverStore::decodeForFraming)
+            }
+            failed = bitmap == null
+            bitmap?.let { source = it; frame = CoverFrame(); framing = true }
         }
+    }
+    // Enquanto enquadra, o editor dá lugar; o que foi digitado continua aqui.
+    val chosen = source
+    if (framing && chosen != null) {
+        val image = remember(chosen) { chosen.asImageBitmap() }
+        var draft by remember(chosen) { mutableStateOf(frame) }
+        LumenDialog(
+            title = stringResource(R.string.cover_frame_title),
+            confirm = stringResource(R.string.cover_frame_use),
+            cancel = true,
+            onConfirm = {
+                scope.launch {
+                    val saved = withContext(Dispatchers.IO) { CoverStore.save(context, CoverStore.framed(chosen, draft)) }
+                    failed = saved == null
+                    saved?.let { picked += it; cover = it; frame = draft }
+                    framing = false
+                }
+            },
+            onDismiss = { framing = false },
+        ) { CoverFramer(image, draft) { draft = it } }
+        return
     }
     val forget = { keep: String -> picked.filter { it != keep }.forEach { CoverStore.delete(context, it) } }
     LumenDialog(
@@ -138,7 +169,11 @@ fun EditTrackDialog(track: TrackEntity, onDismiss: () -> Unit) {
         onDismiss = { forget(""); onDismiss() },
     ) {
         val pick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
-        EditTrackFields(track, title, { title = it }, artist, { artist = it }, cover, pick, { cover = "" }, failed)
+        EditTrackFields(
+            track, title, { title = it }, artist, { artist = it }, cover, pick,
+            { cover = ""; source = null }, failed,
+            onAdjust = if (source != null) ({ framing = true }) else null,
+        )
     }
 }
 
@@ -154,6 +189,7 @@ internal fun ColumnScope.EditTrackFields(
     onPick: () -> Unit,
     onRemove: () -> Unit,
     failed: Boolean,
+    onAdjust: (() -> Unit)? = null,
 ) {
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
         val choose = stringResource(R.string.song_cover_choose)
@@ -173,6 +209,9 @@ internal fun ColumnScope.EditTrackFields(
         }
         Column {
             TextButton(onPick) { Text(choose) }
+            if (onAdjust != null) {
+                TextButton(onAdjust) { Text(stringResource(R.string.cover_frame_adjust)) }
+            }
             if (cover.isNotBlank()) {
                 TextButton(onRemove) { Text(stringResource(R.string.song_cover_remove)) }
             }

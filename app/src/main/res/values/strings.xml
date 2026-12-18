@@ -95,6 +95,11 @@
     <string name="song_delete_note">The file stays on your device.</string>
     <string name="song_cover_choose">Change cover</string>
     <string name="song_cover_remove">Remove cover</string>
+    <string name="cover_frame_title">Frame the cover</string>
+    <string name="cover_frame_hint">Drag to position, pinch to zoom.</string>
+    <string name="cover_frame_use">Use this cover</string>
+    <string name="cover_frame_center">Center</string>
+    <string name="cover_frame_adjust">Adjust framing</string>
     <string name="song_cover_failed">Couldn\'t open that image.</string>
     <string name="song_edit_note">Changes stay in Volumen on this phone. The file and the computer don\'t change.</string>
     <string name="song_edit">Edit song</string>
@@ -230,6 +235,12 @@
     <string name="convert_to">Convert to</string>
 
     <!-- Ajustes e aparência -->
+    <string name="appearance_scene">Theme images</string>
+    <string name="appearance_scene_hint">Use your own pictures for the progress bar and the background. They stay on this device.</string>
+    <string name="appearance_scene_icon">Choose icon</string>
+    <string name="appearance_scene_background">Choose background</string>
+    <string name="appearance_scene_remove">Remove images</string>
+    <string name="appearance_scene_error">That file is not an image.</string>
     <string name="appearance_accent">Accent colour</string>
     <string name="appearance_accent_cover">Colour from the cover</string>
     <string name="appearance_accent_cover_hint">The accent follows the song that is playing.</string>

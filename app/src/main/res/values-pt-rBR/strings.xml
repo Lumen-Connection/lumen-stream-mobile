@@ -94,6 +94,11 @@
     <string name="song_delete_note">O arquivo continua no aparelho.</string>
     <string name="song_cover_choose">Trocar capa</string>
     <string name="song_cover_remove">Tirar capa</string>
+    <string name="cover_frame_title">Enquadrar a capa</string>
+    <string name="cover_frame_hint">Arraste para posicionar e use a pinça para aproximar.</string>
+    <string name="cover_frame_use">Usar esta capa</string>
+    <string name="cover_frame_center">Centralizar</string>
+    <string name="cover_frame_adjust">Ajustar enquadramento</string>
     <string name="song_cover_failed">Não consegui abrir essa imagem.</string>
     <string name="song_edit_note">A mudança fica no Volumen deste celular. O arquivo e o computador não mudam.</string>
     <string name="song_edit">Editar música</string>
@@ -229,6 +234,12 @@
     <string name="convert_to">Converter para</string>
 
     <!-- Ajustes e aparência -->
+    <string name="appearance_scene">Imagens do tema</string>
+    <string name="appearance_scene_hint">Use suas próprias imagens na barra de progresso e no fundo. Elas ficam só neste aparelho.</string>
+    <string name="appearance_scene_icon">Escolher ícone</string>
+    <string name="appearance_scene_background">Escolher fundo</string>
+    <string name="appearance_scene_remove">Remover imagens</string>
+    <string name="appearance_scene_error">Esse arquivo não é uma imagem.</string>
     <string name="appearance_accent">Cor de destaque</string>
     <string name="appearance_accent_cover">Cor da capa</string>
     <string name="appearance_accent_cover_hint">O destaque acompanha a música que está tocando.</string>

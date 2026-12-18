@@ -17,6 +17,7 @@ import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
@@ -75,14 +76,22 @@ object LumenText {
     private fun style(size: TextUnit, weight: FontWeight, color: Color, line: TextUnit) =
         TextStyle(fontSize = size, fontWeight = weight, color = color, lineHeight = line)
 
+    /** Nos temas com cenário, títulos e nomes usam a fonte dele. */
+    @Composable
+    private fun TextStyle.themed(): TextStyle {
+        val skin = LocalScene.current?.skin ?: return this
+        val font = remember(skin) { skin.titleFont() }
+        return copy(fontFamily = font, fontStyle = if (skin == Skin.BlueHour) FontStyle.Italic else fontStyle)
+    }
+
     val display: TextStyle
-        @Composable get() = style(28.sp, FontWeight.ExtraBold, Lumen.colors.text, 34.sp)
+        @Composable get() = style(28.sp, FontWeight.ExtraBold, Lumen.colors.text, 34.sp).themed()
     val title: TextStyle
-        @Composable get() = style(22.sp, FontWeight.Bold, Lumen.colors.text, 28.sp)
+        @Composable get() = style(22.sp, FontWeight.Bold, Lumen.colors.text, 28.sp).themed()
     val section: TextStyle
-        @Composable get() = style(17.sp, FontWeight.Bold, Lumen.colors.text, 22.sp)
+        @Composable get() = style(17.sp, FontWeight.Bold, Lumen.colors.text, 22.sp).themed()
     val body: TextStyle
-        @Composable get() = style(15.sp, FontWeight.Medium, Lumen.colors.text, 20.sp)
+        @Composable get() = style(15.sp, FontWeight.Medium, Lumen.colors.text, 20.sp).themed()
     val small: TextStyle
         @Composable get() = style(13.sp, FontWeight.Normal, Lumen.colors.muted, 18.sp)
     val label: TextStyle
@@ -133,6 +142,7 @@ fun LumenTheme(
         LocalColors provides colors,
         LocalDimens provides dimens(appearance.compact, appearance.highContrast),
         LocalMotion provides !appearance.reduceMotion,
+        LocalScene provides Skin.of(palette.id)?.let { Scene(it, backdrop = !appearance.highContrast) },
     ) {
         MaterialTheme(colorScheme = materialScheme(colors), content = content)
     }

@@ -1,5 +1,6 @@
 package com.lumenconnection.stream.ui.screens
 
+import com.lumenconnection.stream.ui.ScreenHeading
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
@@ -117,11 +118,7 @@ fun DownloadsScreen(sharedUrl: String?, onSharedUrlConsumed: () -> Unit, open: (
         verticalArrangement = Arrangement.spacedBy(Lumen.dimens.gap),
     ) {
         item {
-            Text(
-                stringResource(R.string.nav_downloads),
-                style = LumenText.display,
-                modifier = Modifier.heightIn(min = 48.dp).wrapContentHeight().semantics { heading() },
-            )
+            ScreenHeading(stringResource(R.string.nav_downloads), Modifier.heightIn(min = 48.dp).wrapContentHeight())
         }
         item { EngineWarning() }
         item { NewDownload(url, { url = it }, onImport = { importing = it }) }

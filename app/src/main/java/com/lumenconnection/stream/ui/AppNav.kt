@@ -1,5 +1,6 @@
 package com.lumenconnection.stream.ui
 
+import com.lumenconnection.stream.ui.theme.skinBackdrop
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -136,7 +137,7 @@ fun AppNav(sharedUrl: String?, onSharedUrlConsumed: () -> Unit) {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Lumen.colors.bg)) {
+    Box(Modifier.fillMaxSize().background(Lumen.colors.bg).skinBackdrop()) {
         // O vídeo ocupa a tela toda, sem barra nem player de música.
         val chrome = route != Routes.VIDEO
         BoxWithConstraints(Modifier.fillMaxSize()) {

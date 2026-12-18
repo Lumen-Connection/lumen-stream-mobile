@@ -21,8 +21,8 @@ class PalettesTest {
 
     @Test
     fun `sao os 48 temas do desktop, sem id repetido`() {
-        assertEquals(48, Palettes.size)
-        assertEquals(48, Palettes.map { it.id }.toSet().size)
+        assertEquals(52, Palettes.size)
+        assertEquals(52, Palettes.map { it.id }.toSet().size)
         assertEquals(19, Accents.size)
     }
 
