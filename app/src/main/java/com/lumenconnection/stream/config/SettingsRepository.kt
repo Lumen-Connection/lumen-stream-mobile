@@ -10,12 +10,14 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.lumenconnection.stream.player.SoundSettings
 import com.lumenconnection.stream.ui.theme.DEFAULT_DARK
 import com.lumenconnection.stream.ui.theme.DEFAULT_LIGHT
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.json.Json
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
@@ -80,6 +82,7 @@ class SettingsRepository(private val context: Context) {
         val ACCENT_FROM_COVER = booleanPreferencesKey("accent_from_cover")
         val REDUCE_MOTION = booleanPreferencesKey("reduce_motion")
         val LANGUAGE = stringPreferencesKey("language")
+        val SOUND = stringPreferencesKey("sound")
 
         val LAST_YTDLP_UPDATE = longPreferencesKey("last_ytdlp_update")
         val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
@@ -171,6 +174,15 @@ class SettingsRepository(private val context: Context) {
         LocaleOverride.persist(context, value)
         edit { it[Keys.LANGUAGE] = value.name }
     }
+
+    // --- Som ---
+
+    val sound: Flow<SoundSettings> = read { p ->
+        p[Keys.SOUND]?.let { runCatching { Json.decodeFromString<SoundSettings>(it) }.getOrNull() }
+            ?: SoundSettings()
+    }
+
+    suspend fun setSound(value: SoundSettings) = edit { it[Keys.SOUND] = Json.encodeToString(value) }
 
     // --- Atualizações ---
 

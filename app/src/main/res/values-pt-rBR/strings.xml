@@ -357,4 +357,40 @@
         <item quantity="one">%1$d minuto</item>
         <item quantity="other">%1$d minutos</item>
     </plurals>
+
+    <!-- Controles de volume -->
+    <string name="sound_title">Controles de volume</string>
+    <string name="sound_summary">Equalizador e normalização de volume</string>
+    <string name="sound_normalize">Normalização de volume</string>
+    <string name="sound_normalize_hint">Define o mesmo nível de volume para tudo o que tocar.</string>
+    <string name="sound_level">Nível de volume</string>
+    <string name="sound_level_quiet">Baixo</string>
+    <string name="sound_level_normal">Normal</string>
+    <string name="sound_level_loud">Alto</string>
+    <string name="sound_level_hint">Escolha conforme o ambiente. O volume alto pode reduzir a qualidade do áudio.</string>
+    <string name="sound_eq">Equalizador</string>
+    <string name="sound_eq_hint">Reforce ou reduza graves, médios e agudos.</string>
+    <string name="sound_presets">Predefinições</string>
+    <string name="sound_save_preset">Salvar predefinição</string>
+    <string name="sound_delete_preset">Excluir predefinição</string>
+    <string name="sound_preset_name">Nome da predefinição</string>
+    <string name="sound_reset">Redefinir</string>
+    <string name="sound_band">Faixa %1$s</string>
+    <string name="eq_manual">Manual</string>
+    <string name="eq_flat">Plano</string>
+    <string name="eq_acoustic">Acústico</string>
+    <string name="eq_bass_boost">Mais graves</string>
+    <string name="eq_bass_cut">Menos graves</string>
+    <string name="eq_classical">Clássica</string>
+    <string name="eq_dance">Dance</string>
+    <string name="eq_electronic">Eletrônica</string>
+    <string name="eq_hiphop">Hip-hop</string>
+    <string name="eq_jazz">Jazz</string>
+    <string name="eq_pop">Pop</string>
+    <string name="eq_rnb">R&amp;B</string>
+    <string name="eq_rock">Rock</string>
+    <string name="eq_treble_boost">Mais agudos</string>
+    <string name="eq_treble_cut">Menos agudos</string>
+    <string name="eq_vocal">Voz em destaque</string>
+    <string name="eq_small_speakers">Alto-falante pequeno</string>
 </resources>

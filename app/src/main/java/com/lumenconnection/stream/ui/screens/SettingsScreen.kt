@@ -23,6 +23,7 @@ import androidx.compose.material.icons.automirrored.rounded.HelpOutline
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -92,6 +93,9 @@ fun SettingsScreen(onBack: () -> Unit, open: (String) -> Unit) {
     SettingsPage(stringResource(R.string.nav_settings), onBack) {
         LinkCard(Icons.Rounded.Palette, R.string.settings_appearance, stringResource(R.string.appearance_summary)) {
             open(Routes.APPEARANCE)
+        }
+        LinkCard(Icons.Rounded.Tune, R.string.sound_title, stringResource(R.string.sound_summary)) {
+            open(Routes.SOUND)
         }
         LinkCard(
             Icons.Rounded.Computer,

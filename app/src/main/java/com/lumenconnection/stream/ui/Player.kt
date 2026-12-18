@@ -54,6 +54,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
@@ -189,7 +190,7 @@ private fun PlayPause(playing: Boolean, tint: Color) = IconAction(
 
 /** "Tocando agora" em tela cheia, com a fila a um toque. */
 @Composable
-fun NowPlaying(onClose: () -> Unit) {
+fun NowPlaying(onClose: () -> Unit, onSound: () -> Unit) {
     val c = Lumen.colors
     val track = PlayerController.currentTrack.collectAsStateWithLifecycle().value ?: return
     var showQueue by remember { mutableStateOf(false) }
@@ -239,7 +240,7 @@ fun NowPlaying(onClose: () -> Unit) {
                     }
                 }
                 val controls: @Composable (Modifier) -> Unit = { m ->
-                    Controls(track, showQueue, { showQueue = !showQueue }, m)
+                    Controls(track, showQueue, { showQueue = !showQueue }, onSound, m)
                 }
                 // Deitado, disco e controles lado a lado: empilhados não caberiam.
                 if (wide) Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -255,7 +256,13 @@ fun NowPlaying(onClose: () -> Unit) {
 }
 
 @Composable
-private fun Controls(track: TrackEntity, queueOpen: Boolean, onQueue: () -> Unit, modifier: Modifier) {
+private fun Controls(
+    track: TrackEntity,
+    queueOpen: Boolean,
+    onQueue: () -> Unit,
+    onSound: () -> Unit,
+    modifier: Modifier,
+) {
     val c = Lumen.colors
     val scope = rememberCoroutineScope()
     val playing by PlayerController.isPlaying.collectAsStateWithLifecycle()
@@ -321,8 +328,12 @@ private fun Controls(track: TrackEntity, queueOpen: Boolean, onQueue: () -> Unit
                 repeat != RepeatMode.OFF,
             ) { PlayerController.cycleRepeatMode() }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.Center) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        ) {
             Choice(stringResource(R.string.queue_up_next), queueOpen, onQueue, icon = Icons.AutoMirrored.Rounded.QueueMusic)
+            Choice(stringResource(R.string.sound_eq), false, onSound, icon = Icons.Rounded.Tune)
         }
     }
 }

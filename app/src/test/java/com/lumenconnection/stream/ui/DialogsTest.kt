@@ -8,6 +8,7 @@ import androidx.activity.compose.setContent
 import com.lumenconnection.stream.TestGraph
 import com.lumenconnection.stream.config.Appearance
 import com.lumenconnection.stream.config.ThemeMode
+import com.lumenconnection.stream.ui.screens.PresetNameDialog
 import com.lumenconnection.stream.ui.theme.LumenTheme
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -46,6 +47,22 @@ class DialogsTest {
         val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(image))
         File("build/outputs/telas/08-nova-playlist.png").apply { parentFile?.mkdirs() }
+            .outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        activity.destroy()
+    }
+
+    @Test
+    fun `nome da predefinicao do equalizador`() {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        activity.get().setContent {
+            LumenTheme(Appearance(mode = ThemeMode.DARK)) { PresetNameDialog(onDismiss = {}) {} }
+        }
+        shadowOf(Looper.getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS)
+        val view = ShadowDialog.getLatestDialog().window!!.decorView
+        assertTrue(view.height > 0)
+        val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(image))
+        File("build/outputs/telas/47-nome-da-predefinicao.png").apply { parentFile?.mkdirs() }
             .outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
         activity.destroy()
     }
