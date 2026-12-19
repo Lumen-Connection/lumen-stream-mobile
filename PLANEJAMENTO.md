@@ -128,7 +128,14 @@ Passos após extrair:
 
 ## 8. ESTADO ATUAL (atualizar sempre!)
 
-**Última atualização**: 2026-12-17
+**Última atualização**: 2026-12-19
+
+### 2.1.0 — branch `feat/temas-com-cenario`
+
+- **Temas com cenário** (`ui/theme/Skins.kt`, espelho de `src/ui/skins.rs`): Persona 3 Reload, Persona 4 Revival, Persona 5 Royal e Final Fantasy VII (os ids internos seguem `blue-hour`, `yellow-fog`, `red-heist` e `reactor`). Desenhos do app; as imagens da pessoa ficam só no aparelho.
+- **Controles de volume**: equalizador e normalização (`player/Sound.kt`, espelho de `music/sound.rs`: **mudou num, mude no outro**), num AudioProcessor do ExoPlayer; o volume de cada faixa é medido pelo ffmpeg.
+- Editar a música pelo Início e enquadrar a capa.
+- APK de **release** testado num emulador antes de publicar: abre, importa uma música e toca com equalizador e normalização ligados. Falta um aparelho de verdade.
 
 ### 2.0.0 — branch `feat/v2-unificado`
 
