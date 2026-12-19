@@ -159,6 +159,17 @@ private fun hexagon(c: Offset, r: Float) = polygon(
     List(6) { c + Offset(cos(it * PI / 3).toFloat() * r, sin(it * PI / 3).toFloat() * r) },
 )
 
+private val ROMAN = listOf("XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI")
+
+private fun glyphWidth(letter: Char) = if (letter == 'I') 1.0f else 1.8f
+
+/** Traços (x0, y0, x1, y1) de uma letra romana no anel do relógio. */
+private fun glyph(letter: Char): List<List<Float>> = when (letter) {
+    'I' -> listOf(listOf(0.5f, -12.9f, 0.5f, -10.5f))
+    'V' -> listOf(listOf(0.2f, -12.9f, 0.9f, -10.5f), listOf(0.9f, -10.5f, 1.6f, -12.9f))
+    else -> listOf(listOf(0.2f, -12.9f, 1.6f, -10.5f), listOf(1.6f, -12.9f, 0.2f, -10.5f))
+}
+
 /** A parte já tocada da linha, de [from] até [to]. */
 fun DrawScope.skinTrail(skin: Skin, from: Float, to: Float, y: Float, c: LumenColors) {
     if (to - from < 1f) return
@@ -264,23 +275,45 @@ fun DrawScope.skinTraveler(skin: Skin, at: Offset, s: Float, c: LumenColors, art
         )
     when (skin) {
         Skin.BlueHour -> {
-            fun light(t: Float) = mix(c.accent, Color.White, t)
-            listOf(16f to 0.08f, 14f to 0.14f, 12.3f to 0.28f).forEach { (r, alpha) ->
-                drawCircle(c.accent.copy(alpha = alpha), r * u, at)
+            val blue = mix(c.accent, Color.White, 0.12f)
+            // [turn] é a fração de volta a partir das doze; [y] negativo aponta para fora.
+            fun polar(turn: Float, x: Float, y: Float): Offset {
+                val angle = turn * 2 * PI
+                val cos = cos(angle).toFloat()
+                val sin = sin(angle).toFloat()
+                return v(x * cos - y * sin, x * sin + y * cos)
             }
-            drawCircle(light(0.45f), 10.5f * u, at)
-            drawCircle(light(0.8f), 10.5f * u, at, style = Stroke(u))
-            // Mares e crateras.
-            val mare = mix(c.accent, c.bg, 0.2f)
-            drawCircle(mare.copy(alpha = 0.35f), 3.6f * u, v(-3.5f, -3f))
-            drawCircle(mare.copy(alpha = 0.28f), 2.4f * u, v(1f, -1f))
-            drawCircle(mare.copy(alpha = 0.32f), 2.8f * u, v(3.5f, 3.5f))
-            drawCircle(mare.copy(alpha = 0.40f), 1.5f * u, v(-4f, 4f))
-            drawCircle(mare.copy(alpha = 0.40f), 1.2f * u, v(4.5f, -4.5f))
-            drawCircle(light(0.9f), 1.3f * u, v(-5.5f, -1f))
-            // Nuvens passando na frente.
-            drawPath(diamond(v(-6f, 5.5f), 11 * u, 1.9f * u), c.bg.copy(alpha = 0.72f))
-            drawPath(diamond(v(7f, 2f), 9 * u, 1.3f * u), c.bg.copy(alpha = 0.72f))
+            drawCircle(mix(c.bg, Color.Black, 0.5f), 14 * u, at)
+            drawCircle(blue, 14 * u, at, style = Stroke(1.3f * u))
+            drawCircle(blue, 9.6f * u, at, style = Stroke(0.9f * u))
+            ROMAN.forEachIndexed { hour, numeral ->
+                val turn = hour / 12f
+                // Mais compridas em 12, 3, 6 e 9.
+                val tip = if (hour % 3 == 0) -17.4f else -16.2f
+                drawPath(
+                    polygon(listOf(polar(turn, -1.1f, -14.3f), polar(turn, 0f, tip), polar(turn, 1.1f, -14.3f))),
+                    blue,
+                )
+                // Numerais no anel, com o pé virado para o centro.
+                var x = -numeral.sumOf { glyphWidth(it).toDouble() }.toFloat() / 2
+                for (letter in numeral) {
+                    for ((x0, y0, x1, y1) in glyph(letter)) {
+                        line(polar(turn, x + x0, y0), polar(turn, x + x1, y1), 0.55f, blue)
+                    }
+                    x += glyphWidth(letter)
+                }
+            }
+            // Ponteiro quase na meia-noite e o dos segundos no onze.
+            val midnight = -7f / 360f
+            drawPath(
+                polygon(listOf(
+                    polar(midnight, -0.5f, 0f), polar(midnight, -1.5f, -6.4f), polar(midnight, 0f, -9.6f),
+                    polar(midnight, 1.5f, -6.4f), polar(midnight, 0.5f, 0f),
+                )),
+                blue,
+            )
+            line(polar(-1f / 12f, 0f, 3f), polar(-1f / 12f, 0f, -9.3f), 0.7f, blue)
+            drawCircle(blue, 1.4f * u, at)
         }
         Skin.YellowFog -> {
             line(v(0f, -7f), v(-7f, -13f), 1.5f, c.text)
