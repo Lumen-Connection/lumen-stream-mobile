@@ -58,6 +58,29 @@ class Ffmpeg(private val binary: File, private val environment: Map<String, Stri
         }
     }
 
+    /** Só analisa: devolve o que o ffmpeg escreveu sobre o áudio de [input]. */
+    suspend fun analyze(input: File, filter: String): String = withContext(Dispatchers.IO) {
+        val command = listOf(
+            binary.path, "-hide_banner", "-nostdin", "-nostats", "-i", input.path,
+            "-map", "0:a:0", "-af", filter, "-f", "null", "-",
+        )
+        val process = ProcessBuilder(command)
+            .redirectErrorStream(true)
+            .apply { environment().putAll(environment) }
+            .start()
+        try {
+            val log = StringBuilder()
+            process.inputStream.bufferedReader().forEachLine { line ->
+                ensureActive()
+                log.appendLine(line)
+            }
+            if (process.waitFor() != 0) throw IOException(reason(log.lines().takeLast(40)))
+            log.toString()
+        } finally {
+            process.destroy()
+        }
+    }
+
     companion object {
         private val OUT_TIME = Regex("out_time_us=(-?\\d+)")
         private val PROGRESS = Regex("[a-z0-9_]+=.*")

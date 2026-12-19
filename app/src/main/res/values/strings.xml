@@ -95,6 +95,11 @@
     <string name="song_delete_note">The file stays on your device.</string>
     <string name="song_cover_choose">Change cover</string>
     <string name="song_cover_remove">Remove cover</string>
+    <string name="cover_frame_title">Frame the cover</string>
+    <string name="cover_frame_hint">Drag to position, pinch to zoom.</string>
+    <string name="cover_frame_use">Use this cover</string>
+    <string name="cover_frame_center">Center</string>
+    <string name="cover_frame_adjust">Adjust framing</string>
     <string name="song_cover_failed">Couldn\'t open that image.</string>
     <string name="song_edit_note">Changes stay in Volumen on this phone. The file and the computer don\'t change.</string>
     <string name="song_edit">Edit song</string>
@@ -230,6 +235,12 @@
     <string name="convert_to">Convert to</string>
 
     <!-- Ajustes e aparência -->
+    <string name="appearance_scene">Theme images</string>
+    <string name="appearance_scene_hint">Use your own pictures for the progress bar and the background. They stay on this device.</string>
+    <string name="appearance_scene_icon">Choose icon</string>
+    <string name="appearance_scene_background">Choose background</string>
+    <string name="appearance_scene_remove">Remove images</string>
+    <string name="appearance_scene_error">That file is not an image.</string>
     <string name="appearance_accent">Accent colour</string>
     <string name="appearance_accent_cover">Colour from the cover</string>
     <string name="appearance_accent_cover_hint">The accent follows the song that is playing.</string>
@@ -349,4 +360,40 @@
         <item quantity="one">%1$d minute</item>
         <item quantity="other">%1$d minutes</item>
     </plurals>
+
+    <!-- Controles de volume -->
+    <string name="sound_title">Volume controls</string>
+    <string name="sound_summary">Equalizer and volume normalization</string>
+    <string name="sound_normalize">Volume normalization</string>
+    <string name="sound_normalize_hint">Plays everything at the same loudness.</string>
+    <string name="sound_level">Volume level</string>
+    <string name="sound_level_quiet">Quiet</string>
+    <string name="sound_level_normal">Normal</string>
+    <string name="sound_level_loud">Loud</string>
+    <string name="sound_level_hint">Pick what suits the room. Loud may reduce audio quality.</string>
+    <string name="sound_eq">Equalizer</string>
+    <string name="sound_eq_hint">Boost or cut bass, mids and treble.</string>
+    <string name="sound_presets">Presets</string>
+    <string name="sound_save_preset">Save preset</string>
+    <string name="sound_delete_preset">Delete preset</string>
+    <string name="sound_preset_name">Preset name</string>
+    <string name="sound_reset">Reset</string>
+    <string name="sound_band">Band %1$s</string>
+    <string name="eq_manual">Manual</string>
+    <string name="eq_flat">Flat</string>
+    <string name="eq_acoustic">Acoustic</string>
+    <string name="eq_bass_boost">Bass booster</string>
+    <string name="eq_bass_cut">Bass reducer</string>
+    <string name="eq_classical">Classical</string>
+    <string name="eq_dance">Dance</string>
+    <string name="eq_electronic">Electronic</string>
+    <string name="eq_hiphop">Hip-hop</string>
+    <string name="eq_jazz">Jazz</string>
+    <string name="eq_pop">Pop</string>
+    <string name="eq_rnb">R&amp;B</string>
+    <string name="eq_rock">Rock</string>
+    <string name="eq_treble_boost">Treble booster</string>
+    <string name="eq_treble_cut">Treble reducer</string>
+    <string name="eq_vocal">Vocal booster</string>
+    <string name="eq_small_speakers">Small speakers</string>
 </resources>

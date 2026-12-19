@@ -1,5 +1,19 @@
 package com.lumenconnection.stream.ui.screens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.platform.LocalContext
+import com.lumenconnection.stream.ui.ButtonKind
+import com.lumenconnection.stream.ui.LumenButton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import com.lumenconnection.stream.ui.theme.Skin
+import com.lumenconnection.stream.ui.theme.SkinImages
+import com.lumenconnection.stream.ui.theme.rememberSkinImage
+import com.lumenconnection.stream.ui.theme.skinTrail
+import com.lumenconnection.stream.ui.theme.skinTraveler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.isSystemInDarkTheme
@@ -97,6 +111,9 @@ fun AppearanceScreen(onBack: () -> Unit) {
                 ) { scope.launch { settings.setThemeMode(it) } }
             }
             item(span = { GridItemSpan(maxLineSpan) }) { AccentCard(appearance, palette, portuguese) }
+            Skin.of(palette.id)?.let { skin ->
+                item(span = { GridItemSpan(maxLineSpan) }) { SceneCard(skin) }
+            }
             item(span = { GridItemSpan(maxLineSpan) }) {
                 SectionTitle(
                     stringResource(
@@ -191,6 +208,49 @@ private fun AccentCard(appearance: Appearance, palette: Palette, portuguese: Boo
     }
 }
 
+/** Imagens da própria pessoa para o viajante e o fundo do tema em uso. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SceneCard(skin: Skin) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var background by remember { mutableStateOf(false) }
+    var failed by remember(skin) { mutableStateOf(false) }
+    val has = remember(skin, SkinImages.version) { SkinImages.has(context, skin) }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) scope.launch {
+            val app = context.applicationContext
+            failed = !withContext(Dispatchers.IO) { SkinImages.save(app, skin, background, uri) }
+        }
+    }
+    fun choose(asBackground: Boolean) {
+        background = asBackground
+        pick.launch("image/*")
+    }
+    LumenCard {
+        Text(stringResource(R.string.appearance_scene), style = LumenText.body)
+        Text(
+            stringResource(if (failed) R.string.appearance_scene_error else R.string.appearance_scene_hint),
+            style = LumenText.small,
+            modifier = Modifier.padding(bottom = 12.dp),
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            LumenButton(stringResource(R.string.appearance_scene_icon), { choose(false) }, kind = ButtonKind.Soft)
+            LumenButton(stringResource(R.string.appearance_scene_background), { choose(true) }, kind = ButtonKind.Soft)
+            if (has) {
+                LumenButton(
+                    stringResource(R.string.appearance_scene_remove),
+                    { SkinImages.clear(context, skin) },
+                    kind = ButtonKind.Soft,
+                )
+            }
+        }
+    }
+}
+
 /** Miniatura da interface pintada com o próprio tema: mostra a cor em uso, não uma amostra solta. */
 @Composable
 private fun PaletteCard(palette: Palette, name: String, selected: Boolean, onClick: () -> Unit) {
@@ -218,6 +278,16 @@ private fun PaletteCard(palette: Palette, name: String, selected: Boolean, onCli
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Box(Modifier.fillMaxWidth(0.85f).height(5.dp).clip(CircleShape).background(preview.text))
                 Box(Modifier.fillMaxWidth(0.55f).height(4.dp).clip(CircleShape).background(preview.muted))
+            }
+        }
+        Skin.of(palette.id)?.let { skin ->
+            val art = rememberSkinImage(skin, background = false)?.bitmap
+            Canvas(Modifier.fillMaxWidth().height(22.dp)) {
+                val y = size.height / 2
+                val x = size.width * 0.55f
+                drawLine(preview.border, Offset(0f, y), Offset(size.width, y), 3.dp.toPx())
+                skinTrail(skin, 0f, x, y, preview)
+                skinTraveler(skin, Offset(x, y), 0.7f, preview, art)
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {

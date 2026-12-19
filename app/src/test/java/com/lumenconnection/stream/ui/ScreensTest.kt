@@ -1,5 +1,9 @@
 package com.lumenconnection.stream.ui
 
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeRight
+import kotlinx.coroutines.flow.first
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -244,9 +248,79 @@ class ScreensTest {
         compose.onNode(hasText(s(R.string.song_edit_note))).assertExists()
     }
 
+    @Test
+    fun `enquadrar a capa arrastando`() {
+        var frame by androidx.compose.runtime.mutableStateOf(com.lumenconnection.stream.media.CoverFrame())
+        // Imagem deitada: sobra para os lados, então arrastar tem efeito.
+        val wide = Bitmap.createBitmap(600, 300, Bitmap.Config.ARGB_8888)
+        Canvas(wide).apply {
+            drawColor(0xFF1B4965.toInt())
+            drawCircle(150f, 150f, 110f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE8A44A.toInt() })
+        }
+        compose.setContent {
+            LumenTheme(Appearance(mode = ThemeMode.DARK, reduceMotion = true)) {
+                androidx.compose.foundation.layout.Column(
+                    androidx.compose.ui.Modifier.background(com.lumenconnection.stream.ui.theme.Lumen.colors.bg).padding(24.dp),
+                ) { CoverFramer(wide.asImageBitmap(), frame) { frame = it } }
+            }
+        }
+        compose.onNode(hasContentDescription(s(R.string.cover_frame_hint))).performTouchInput { swipeRight() }
+        compose.waitForIdle()
+        org.junit.Assert.assertTrue("arrastar para a direita mostra a esquerda: $frame", frame.x < 0.5f)
+        shot("45-enquadrar-capa")
+    }
+
     private fun back() {
         compose.activityRule.scenario.onActivity { it.onBackPressedDispatcher.onBackPressed() }
         settle()
+    }
+
+    @Test
+    fun `controles de volume pelo ajustes e pelo player`() {
+        try {
+            show(Appearance(mode = ThemeMode.DARK))
+            compose.runOnUiThread {
+                PlayerController.ensureInitialized(context)
+                PlayerController.playTrack(runBlocking { Graph.db.trackDao().byId(1)!! }, (1L..9L).toList(), "Viagem")
+            }
+            settle()
+            // Abre o player pela barra pequena e vai dali aos controles.
+            val open = SemanticsMatcher("abrir o player") {
+                it.config.getOrNull(SemanticsActions.OnClick)?.label == s(R.string.player_open)
+            }
+            compose.waitUntilAtLeastOneExists(open, 5_000)
+            compose.onAllNodes(open).onFirst().performClick()
+            settle()
+            tap(s(R.string.sound_eq))
+            compose.onNode(hasText(s(R.string.sound_title))).assertExists()
+            tap(s(R.string.sound_normalize))
+            tap(s(R.string.sound_level_loud))
+            tap(s(R.string.sound_eq))
+            val band = hasContentDescription(s(R.string.sound_band, "60Hz"))
+            compose.onNode(band).performScrollTo()
+            compose.onNode(band).performTouchInput { down(androidx.compose.ui.geometry.Offset(centerX, height * 0.2f)); up() }
+            settle()
+            val stored = runBlocking { Graph.settings.sound.first() }
+            org.junit.Assert.assertTrue("$stored", stored.normalize && stored.eqOn && stored.gains[0] > 5f)
+            org.junit.Assert.assertEquals(com.lumenconnection.stream.player.VolumeLevel.Loud, stored.level)
+            org.junit.Assert.assertEquals(List(5) { 0f }, stored.gains.drop(1))
+            compose.onNode(band).performScrollTo()
+            shot("46-controles-de-volume")
+            tap(s(R.string.sound_reset))
+            org.junit.Assert.assertEquals(com.lumenconnection.stream.player.EQ_FLAT, runBlocking { Graph.settings.sound.first() }.gains)
+        } finally {
+            val off = com.lumenconnection.stream.player.SoundSettings()
+            runBlocking { Graph.settings.setSound(off) }
+            compose.runOnUiThread { if (PlayerController.isReady) PlayerController.applySound(off) }
+        }
+    }
+
+    @Test
+    fun `no inicio da para editar a musica`() {
+        show(Appearance(mode = ThemeMode.DARK))
+        tap(s(R.string.action_more_for, "Maré alta"))
+        shot("02b-inicio-menu")
+        compose.onNode(hasText(s(R.string.song_edit))).assertExists()
     }
 
     @Test

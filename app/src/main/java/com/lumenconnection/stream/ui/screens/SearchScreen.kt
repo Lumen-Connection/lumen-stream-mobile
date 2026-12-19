@@ -1,5 +1,6 @@
 package com.lumenconnection.stream.ui.screens
 
+import com.lumenconnection.stream.ui.ScreenHeading
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -73,11 +74,7 @@ fun SearchScreen(open: (String) -> Unit) {
     val context = stringResource(R.string.search_results_for, query.trim())
 
     Column(Modifier.fillMaxSize()) {
-        Text(
-            stringResource(R.string.nav_search),
-            style = LumenText.display,
-            modifier = Modifier.padding(start = margin, top = 10.dp).heightIn(min = 48.dp).wrapContentHeight().semantics { heading() },
-        )
+        ScreenHeading(stringResource(R.string.nav_search), Modifier.padding(start = margin, top = 10.dp).heightIn(min = 48.dp).wrapContentHeight())
         LumenTextField(
             query,
             { query = it },

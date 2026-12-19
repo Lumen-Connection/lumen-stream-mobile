@@ -1,5 +1,8 @@
 package com.lumenconnection.stream.media
 
+import android.graphics.Matrix
+import android.media.ExifInterface
+import java.io.ByteArrayInputStream
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -54,6 +57,41 @@ object CoverStore {
         val pixels = IntArray(small.width * small.height)
         small.getPixels(pixels, 0, small.width, 0, 0, small.width, small.height)
         vibrant(pixels)
+    }
+
+    /** A imagem escolhida, em pé e reduzida, para a pessoa enquadrar. */
+    fun decodeForFraming(bytes: ByteArray): Bitmap? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        val long = maxOf(bounds.outWidth, bounds.outHeight)
+        if (minOf(bounds.outWidth, bounds.outHeight) <= 0) return null
+        var sample = 1
+        while (long / sample > SIZE * 3) sample *= 2
+        val options = BitmapFactory.Options().apply { inSampleSize = sample }
+        val source = BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options) ?: return null
+        // Foto de celular vem deitada, com a rotação numa etiqueta.
+        val orientation = runCatching {
+            ExifInterface(ByteArrayInputStream(bytes))
+                .getAttributeInt(ExifInterface.TAG_ORIENTATION, ExifInterface.ORIENTATION_NORMAL)
+        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+        val turn = when (orientation) {
+            ExifInterface.ORIENTATION_ROTATE_90 -> 90f
+            ExifInterface.ORIENTATION_ROTATE_180 -> 180f
+            ExifInterface.ORIENTATION_ROTATE_270 -> 270f
+            else -> return source
+        }
+        val matrix = Matrix().apply { postRotate(turn) }
+        return Bitmap.createBitmap(source, 0, 0, source.width, source.height, matrix, true)
+    }
+
+    /** O quadrado escolhido, pronto para [save]. */
+    fun framed(source: Bitmap, frame: CoverFrame): ByteArray {
+        val (left, top, side) = frame.crop(source.width, source.height)
+        val part = Bitmap.createBitmap(source, left, top, side, side)
+        return ByteArrayOutputStream().use {
+            part.compress(Bitmap.CompressFormat.JPEG, 92, it)
+            it.toByteArray()
+        }
     }
 
     /** Miniatura de vídeo é 16:9; o centro é o que sobra numa capa. */

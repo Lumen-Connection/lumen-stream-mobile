@@ -94,6 +94,11 @@
     <string name="song_delete_note">O arquivo continua no aparelho.</string>
     <string name="song_cover_choose">Trocar capa</string>
     <string name="song_cover_remove">Tirar capa</string>
+    <string name="cover_frame_title">Enquadrar a capa</string>
+    <string name="cover_frame_hint">Arraste para posicionar e use a pinça para aproximar.</string>
+    <string name="cover_frame_use">Usar esta capa</string>
+    <string name="cover_frame_center">Centralizar</string>
+    <string name="cover_frame_adjust">Ajustar enquadramento</string>
     <string name="song_cover_failed">Não consegui abrir essa imagem.</string>
     <string name="song_edit_note">A mudança fica no Volumen deste celular. O arquivo e o computador não mudam.</string>
     <string name="song_edit">Editar música</string>
@@ -229,6 +234,12 @@
     <string name="convert_to">Converter para</string>
 
     <!-- Ajustes e aparência -->
+    <string name="appearance_scene">Imagens do tema</string>
+    <string name="appearance_scene_hint">Use suas próprias imagens na barra de progresso e no fundo. Elas ficam só neste aparelho.</string>
+    <string name="appearance_scene_icon">Escolher ícone</string>
+    <string name="appearance_scene_background">Escolher fundo</string>
+    <string name="appearance_scene_remove">Remover imagens</string>
+    <string name="appearance_scene_error">Esse arquivo não é uma imagem.</string>
     <string name="appearance_accent">Cor de destaque</string>
     <string name="appearance_accent_cover">Cor da capa</string>
     <string name="appearance_accent_cover_hint">O destaque acompanha a música que está tocando.</string>
@@ -346,4 +357,40 @@
         <item quantity="one">%1$d minuto</item>
         <item quantity="other">%1$d minutos</item>
     </plurals>
+
+    <!-- Controles de volume -->
+    <string name="sound_title">Controles de volume</string>
+    <string name="sound_summary">Equalizador e normalização de volume</string>
+    <string name="sound_normalize">Normalização de volume</string>
+    <string name="sound_normalize_hint">Define o mesmo nível de volume para tudo o que tocar.</string>
+    <string name="sound_level">Nível de volume</string>
+    <string name="sound_level_quiet">Baixo</string>
+    <string name="sound_level_normal">Normal</string>
+    <string name="sound_level_loud">Alto</string>
+    <string name="sound_level_hint">Escolha conforme o ambiente. O volume alto pode reduzir a qualidade do áudio.</string>
+    <string name="sound_eq">Equalizador</string>
+    <string name="sound_eq_hint">Reforce ou reduza graves, médios e agudos.</string>
+    <string name="sound_presets">Predefinições</string>
+    <string name="sound_save_preset">Salvar predefinição</string>
+    <string name="sound_delete_preset">Excluir predefinição</string>
+    <string name="sound_preset_name">Nome da predefinição</string>
+    <string name="sound_reset">Redefinir</string>
+    <string name="sound_band">Faixa %1$s</string>
+    <string name="eq_manual">Manual</string>
+    <string name="eq_flat">Plano</string>
+    <string name="eq_acoustic">Acústico</string>
+    <string name="eq_bass_boost">Mais graves</string>
+    <string name="eq_bass_cut">Menos graves</string>
+    <string name="eq_classical">Clássica</string>
+    <string name="eq_dance">Dance</string>
+    <string name="eq_electronic">Eletrônica</string>
+    <string name="eq_hiphop">Hip-hop</string>
+    <string name="eq_jazz">Jazz</string>
+    <string name="eq_pop">Pop</string>
+    <string name="eq_rnb">R&amp;B</string>
+    <string name="eq_rock">Rock</string>
+    <string name="eq_treble_boost">Mais agudos</string>
+    <string name="eq_treble_cut">Menos agudos</string>
+    <string name="eq_vocal">Voz em destaque</string>
+    <string name="eq_small_speakers">Alto-falante pequeno</string>
 </resources>

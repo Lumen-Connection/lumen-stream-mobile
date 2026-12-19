@@ -1,5 +1,15 @@
 package com.lumenconnection.stream.ui
 
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import com.lumenconnection.stream.ui.theme.LocalScene
+import com.lumenconnection.stream.ui.theme.Skin
+import com.lumenconnection.stream.ui.theme.rememberSkinImage
+import com.lumenconnection.stream.ui.theme.skinBackdrop
+import com.lumenconnection.stream.ui.theme.skinGoal
+import com.lumenconnection.stream.ui.theme.skinTrail
+import com.lumenconnection.stream.ui.theme.skinTraveler
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -44,6 +54,7 @@ import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material3.Icon
@@ -133,14 +144,36 @@ fun MiniPlayer(onExpand: () -> Unit, modifier: Modifier = Modifier) {
                 }
             }
         }
-        Box(Modifier.fillMaxWidth().height(2.dp).background(c.border)) {
-            Box(
-                Modifier
-                    .fillMaxWidth(fraction(position, duration))
-                    .fillMaxHeight()
-                    .background(c.accent),
-            )
+        val skin = LocalScene.current?.skin
+        if (skin != null) {
+            SceneLine(skin, fraction(position, duration))
+        } else {
+            Box(Modifier.fillMaxWidth().height(2.dp).background(c.border)) {
+                Box(
+                    Modifier
+                        .fillMaxWidth(fraction(position, duration))
+                        .fillMaxHeight()
+                        .background(c.accent),
+                )
+            }
         }
+    }
+}
+
+/** A linha do mini player nos temas com cenário. */
+@Composable
+private fun SceneLine(skin: Skin, at: Float) {
+    val c = Lumen.colors
+    val art = rememberSkinImage(skin, background = false)?.bitmap
+    Canvas(Modifier.fillMaxWidth().height(26.dp)) {
+        val inset = 30.dp.toPx()
+        val end = size.width - inset
+        val x = inset + (end - inset) * at
+        val y = size.height / 2
+        drawLine(c.border, Offset(inset, y), Offset(end, y), 3.dp.toPx())
+        skinTrail(skin, inset, x, y, c)
+        skinGoal(skin, Offset(end, y), c)
+        skinTraveler(skin, Offset(x, y), 0.85f, c, art)
     }
 }
 
@@ -157,7 +190,7 @@ private fun PlayPause(playing: Boolean, tint: Color) = IconAction(
 
 /** "Tocando agora" em tela cheia, com a fila a um toque. */
 @Composable
-fun NowPlaying(onClose: () -> Unit) {
+fun NowPlaying(onClose: () -> Unit, onSound: () -> Unit) {
     val c = Lumen.colors
     val track = PlayerController.currentTrack.collectAsStateWithLifecycle().value ?: return
     var showQueue by remember { mutableStateOf(false) }
@@ -173,6 +206,7 @@ fun NowPlaying(onClose: () -> Unit) {
             .fillMaxSize()
             .background(c.bg)
             .background(Brush.verticalGradient(0f to tint, 0.55f to c.bg))
+            .skinBackdrop()
             // Segura os toques: embaixo continua a tela que estava aberta.
             .pointerInput(Unit) {
                 var dragged = 0f
@@ -206,7 +240,7 @@ fun NowPlaying(onClose: () -> Unit) {
                     }
                 }
                 val controls: @Composable (Modifier) -> Unit = { m ->
-                    Controls(track, showQueue, { showQueue = !showQueue }, m)
+                    Controls(track, showQueue, { showQueue = !showQueue }, onSound, m)
                 }
                 // Deitado, disco e controles lado a lado: empilhados não caberiam.
                 if (wide) Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -222,7 +256,13 @@ fun NowPlaying(onClose: () -> Unit) {
 }
 
 @Composable
-private fun Controls(track: TrackEntity, queueOpen: Boolean, onQueue: () -> Unit, modifier: Modifier) {
+private fun Controls(
+    track: TrackEntity,
+    queueOpen: Boolean,
+    onQueue: () -> Unit,
+    onSound: () -> Unit,
+    modifier: Modifier,
+) {
     val c = Lumen.colors
     val scope = rememberCoroutineScope()
     val playing by PlayerController.isPlaying.collectAsStateWithLifecycle()
@@ -288,8 +328,12 @@ private fun Controls(track: TrackEntity, queueOpen: Boolean, onQueue: () -> Unit
                 repeat != RepeatMode.OFF,
             ) { PlayerController.cycleRepeatMode() }
         }
-        Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.Center) {
+        Row(
+            Modifier.fillMaxWidth().padding(top = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+        ) {
             Choice(stringResource(R.string.queue_up_next), queueOpen, onQueue, icon = Icons.AutoMirrored.Rounded.QueueMusic)
+            Choice(stringResource(R.string.sound_eq), false, onSound, icon = Icons.Rounded.Tune)
         }
     }
 }
@@ -307,6 +351,7 @@ private fun Toggle(icon: ImageVector, label: Int, on: Boolean, onClick: () -> Un
     )
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SeekBar() {
     val c = Lumen.colors
@@ -317,21 +362,51 @@ private fun SeekBar() {
     val shown = scrub?.let { (it * duration).toLong() } ?: position
     val label = stringResource(R.string.player_position)
     Column(Modifier.padding(top = 6.dp)) {
-        Slider(
-            value = scrub ?: fraction(position, duration),
-            onValueChange = { scrub = it },
-            onValueChangeFinished = {
-                scrub?.let { if (duration > 0) PlayerController.seek((it * duration).toLong()) }
-                scrub = null
-            },
-            enabled = duration > 0,
-            colors = SliderDefaults.colors(
-                thumbColor = c.accent,
-                activeTrackColor = c.accent,
-                inactiveTrackColor = c.border,
-            ),
-            modifier = Modifier.semantics { contentDescription = label },
-        )
+        val value = scrub ?: fraction(position, duration)
+        val onChange: (Float) -> Unit = { scrub = it }
+        val onDone = {
+            scrub?.let { if (duration > 0) PlayerController.seek((it * duration).toLong()) }
+            scrub = null
+        }
+        val described = Modifier.semantics { contentDescription = label }
+        val skin = LocalScene.current?.skin
+        if (skin == null) {
+            Slider(
+                value = value,
+                onValueChange = onChange,
+                onValueChangeFinished = onDone,
+                enabled = duration > 0,
+                colors = SliderDefaults.colors(
+                    thumbColor = c.accent,
+                    activeTrackColor = c.accent,
+                    inactiveTrackColor = c.border,
+                ),
+                modifier = described,
+            )
+        } else {
+            // O viajante é o próprio polegar: arraste e leitor de tela seguem iguais.
+            val art = rememberSkinImage(skin, background = false)?.bitmap
+            Slider(
+                value = value,
+                onValueChange = onChange,
+                onValueChangeFinished = onDone,
+                enabled = duration > 0,
+                modifier = described,
+                thumb = {
+                    Canvas(Modifier.size(if (art != null) 72.dp else 52.dp, 44.dp)) {
+                        skinTraveler(skin, center, 1.25f, c, art)
+                    }
+                },
+                track = { state ->
+                    Canvas(Modifier.fillMaxWidth().height(24.dp)) {
+                        val y = size.height / 2
+                        drawLine(c.border, Offset(0f, y), Offset(size.width, y), 4.dp.toPx(), StrokeCap.Round)
+                        skinTrail(skin, 0f, size.width * state.value, y, c)
+                        skinGoal(skin, Offset(size.width, y), c)
+                    }
+                },
+            )
+        }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(if (shown <= 0) "0:00" else formatDuration(shown), style = LumenText.label)
             Text(formatDuration(duration), style = LumenText.label)

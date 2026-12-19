@@ -1,6 +1,9 @@
 package com.lumenconnection.stream.player
 
 import android.content.Context
+import androidx.media3.common.util.UnstableApi
+import androidx.annotation.OptIn
+import kotlinx.coroutines.Job
 import android.content.Intent
 import android.net.Uri
 import androidx.media3.common.AudioAttributes
@@ -9,7 +12,10 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.audio.AudioSink
+import androidx.media3.exoplayer.audio.DefaultAudioSink
 import com.lumenconnection.stream.Graph
 import com.lumenconnection.stream.library.PlaybackStateEntity
 import com.lumenconnection.stream.library.RepeatMode
@@ -60,6 +66,8 @@ object PlayerController {
 
     @Volatile
     private var initialized = false
+
+    val isReady: Boolean get() = initialized
     private var appContext: Context? = null
     private var stateDirty = false
     private var consecutiveErrors = 0
@@ -95,12 +103,17 @@ object PlayerController {
     private val _playbackError = MutableStateFlow<PlaybackProblem?>(null)
     val playbackError: StateFlow<PlaybackProblem?> = _playbackError.asStateFlow()
 
+    private val soundProcessor = SoundProcessor()
+    private var sound = SoundSettings()
+    private var loudness: LoudnessStore? = null
+    private var levelJob: Job? = null
+
     fun ensureInitialized(context: Context) {
         if (initialized) return
         synchronized(this) {
             if (initialized) return
             appContext = context.applicationContext
-            exoPlayer = ExoPlayer.Builder(context.applicationContext)
+            exoPlayer = ExoPlayer.Builder(context.applicationContext, renderers(context.applicationContext))
                 // Divide o som com o resto do aparelho: para quando outro app
                 // começa a tocar, baixa numa notificação, volta depois da ligação.
                 .setAudioAttributes(
@@ -119,9 +132,54 @@ object PlayerController {
             sessionPlayer = SessionPlayer(exoPlayer)
             initialized = true
         }
+        loudness = LoudnessStore(context.applicationContext)
+        scope.launch { Graph.settings.sound.collect(::applySound) }
         scope.launch { restoreSession() }
         startTicker()
         startAutosave()
+    }
+
+    // --- Som ---
+
+    /** O player de sempre, com o equalizador e a normalização na saída. */
+    @OptIn(UnstableApi::class)
+    private fun renderers(context: Context) = object : DefaultRenderersFactory(context) {
+        override fun buildAudioSink(
+            context: Context,
+            enableFloatOutput: Boolean,
+            enableAudioOutputPlaybackParameters: Boolean,
+        ): AudioSink = DefaultAudioSink.Builder(context)
+            .setEnableFloatOutput(enableFloatOutput)
+            .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParameters)
+            .setAudioProcessors(arrayOf(soundProcessor))
+            .build()
+    }
+
+    /** Vale na hora, inclusive na música que está tocando. */
+    fun applySound(settings: SoundSettings) {
+        val levelChanged = settings.activeLevel != sound.activeLevel
+        sound = settings
+        soundProcessor.eq = settings.activeEq
+        if (levelChanged) applyLevel()
+    }
+
+    /** Ajusta o ganho para a faixa atual e já mede a próxima. */
+    private fun applyLevel() {
+        levelJob?.cancel()
+        val level = sound.activeLevel
+        val track = _currentTrack.value
+        val store = loudness
+        if (level == null || track == null || store == null) {
+            soundProcessor.gainDb = 0f
+            return
+        }
+        soundProcessor.gainDb = store.peek(track)?.let(level::gainDb) ?: 0f
+        levelJob = scope.launch {
+            soundProcessor.gainDb = store.of(track)?.let(level::gainDb) ?: 0f
+            val nextId = queue.peekNext() ?: return@launch
+            val next = withContext(Dispatchers.IO) { Graph.db.trackDao().byId(nextId) } ?: return@launch
+            store.of(next)
+        }
     }
 
     // --- Transporte ---
@@ -279,6 +337,7 @@ object PlayerController {
         _currentTrack.value = track
         _positionMs.value = seekToMs
         _durationMs.value = track.durationMs
+        applyLevel()
         exoPlayer.setMediaItem(item, seekToMs)
         exoPlayer.prepare()
         if (autoPlay) {
@@ -354,6 +413,7 @@ object PlayerController {
         scope.launch {
             val track = withContext(Dispatchers.IO) { Graph.db.trackDao().byId(expected) } ?: return@launch
             _currentTrack.value = track
+            applyLevel()
             _positionMs.value = exoPlayer.currentPosition
             _durationMs.value = exoPlayer.duration.takeIf { it > 0 } ?: track.durationMs
             refreshQueues()

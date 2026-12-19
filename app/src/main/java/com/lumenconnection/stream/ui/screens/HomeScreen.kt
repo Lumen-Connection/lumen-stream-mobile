@@ -1,5 +1,12 @@
 package com.lumenconnection.stream.ui.screens
 
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.Color
+import com.lumenconnection.stream.ui.TrackMenu
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -202,16 +209,30 @@ private fun Shelf(title: String, tracks: List<TrackEntity>) {
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(tracks, key = { it.id }) { track ->
+                var menu by remember { mutableStateOf(false) }
                 Column(
                     Modifier
                         .width(132.dp)
                         .clip(RoundedCornerShape(Lumen.dimens.radiusSm))
-                        .clickable {
+                        .combinedClickable(onLongClick = { menu = true }) {
                             val playable = tracks.filterNot { it.isRemoteOnly }.map { it.id }
                             PlayerController.playTrack(track, playable, title)
                         },
                 ) {
-                    TrackCover(track, Modifier.size(132.dp), radius = Lumen.dimens.radiusSm)
+                    Box {
+                        TrackCover(track, Modifier.size(132.dp), radius = Lumen.dimens.radiusSm)
+                        // Editar a música e a capa sem sair do Início.
+                        Box(Modifier.align(Alignment.TopEnd)) {
+                            IconAction(
+                                Icons.Rounded.MoreVert,
+                                stringResource(R.string.action_more_for, track.title),
+                                modifier = Modifier.clip(CircleShape).background(Color.Black.copy(alpha = 0.55f)),
+                                tint = Color.White,
+                                iconSize = 20.dp,
+                            ) { menu = true }
+                            TrackMenu(track, menu) { menu = false }
+                        }
+                    }
                     Text(
                         track.title,
                         style = LumenText.small.copy(color = Lumen.colors.text, fontWeight = FontWeight.SemiBold),

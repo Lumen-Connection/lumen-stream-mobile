@@ -1,5 +1,6 @@
 package com.lumenconnection.stream.ui
 
+import com.lumenconnection.stream.ui.theme.skinBackdrop
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -79,6 +80,7 @@ import com.lumenconnection.stream.ui.screens.LikedScreen
 import com.lumenconnection.stream.ui.screens.PlaylistScreen
 import com.lumenconnection.stream.ui.screens.SearchScreen
 import com.lumenconnection.stream.ui.screens.SettingsScreen
+import com.lumenconnection.stream.ui.screens.SoundScreen
 import com.lumenconnection.stream.ui.screens.SyncScreen
 import com.lumenconnection.stream.ui.screens.VideoScreen
 import com.lumenconnection.stream.ui.theme.Lumen
@@ -91,6 +93,7 @@ object Routes {
     const val SEARCH = "search"
     const val SETTINGS = "settings"
     const val APPEARANCE = "settings/appearance"
+    const val SOUND = "settings/sound"
     const val SYNC = "sync"
     const val HELP = "help"
     const val LIKED = "liked"
@@ -136,7 +139,7 @@ fun AppNav(sharedUrl: String?, onSharedUrlConsumed: () -> Unit) {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Lumen.colors.bg)) {
+    Box(Modifier.fillMaxSize().background(Lumen.colors.bg).skinBackdrop()) {
         // O vídeo ocupa a tela toda, sem barra nem player de música.
         val chrome = route != Routes.VIDEO
         BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -173,7 +176,15 @@ fun AppNav(sharedUrl: String?, onSharedUrlConsumed: () -> Unit) {
             visible = expanded && chrome,
             enter = slideInVertically(tween(duration)) { it } + fadeIn(tween(duration)),
             exit = slideOutVertically(tween(duration)) { it } + fadeOut(tween(duration)),
-        ) { NowPlaying(onClose = { expanded = false }) }
+        ) {
+            NowPlaying(
+                onClose = { expanded = false },
+                onSound = {
+                    expanded = false
+                    nav.open(Routes.SOUND)
+                },
+            )
+        }
     }
 }
 
@@ -195,6 +206,7 @@ private fun Screens(nav: NavHostController, sharedUrl: String?, onSharedUrlConsu
         composable(Routes.SEARCH) { SearchScreen(nav::open) }
         composable(Routes.SETTINGS) { SettingsScreen(back, nav::open) }
         composable(Routes.APPEARANCE) { AppearanceScreen(back) }
+        composable(Routes.SOUND) { SoundScreen(back) }
         composable(Routes.SYNC) { SyncScreen(back) }
         composable(Routes.LIKED) { LikedScreen(back) }
         composable(Routes.HELP) { HelpScreen(back) }

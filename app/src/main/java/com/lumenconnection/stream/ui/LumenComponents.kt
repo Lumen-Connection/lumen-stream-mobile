@@ -1,5 +1,18 @@
 package com.lumenconnection.stream.ui
 
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.sp
+import com.lumenconnection.stream.ui.theme.LocalScene
+import com.lumenconnection.stream.ui.theme.Skin
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -138,6 +151,82 @@ private fun CoverImage(path: String) = AsyncImage(
 
 // --- Estrutura de página -------------------------------------------------------
 
+/** Título de tela. Nos temas com cenário ganha a tipografia dele. */
+@Composable
+fun ScreenHeading(text: String, modifier: Modifier = Modifier, style: TextStyle = LumenText.display) {
+    val c = Lumen.colors
+    val skin = LocalScene.current?.skin
+    // A sombra acompanha o tamanho: fixa, ela duplicava as letras pequenas.
+    val drop = with(LocalDensity.current) { style.fontSize.toPx() } * 0.09f
+    // O leitor de tela ouve a palavra inteira, não letra por letra.
+    val spoken = modifier.clearAndSetSemantics {
+        this.text = AnnotatedString(text)
+        heading()
+    }
+    when (skin) {
+        // Recortes: cada letra no seu pedaço de papel torto.
+        Skin.RedHeist -> Row(spoken, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+            val ink = Color(0xFF100809)
+            text.forEachIndexed { i, letter ->
+                if (letter == ' ') {
+                    Spacer(Modifier.width(8.dp))
+                } else {
+                    val (paper, type) = listOf(Color.White to ink, ink to Color.White, c.accent to Color.White, ink to Color.White)[i % 4]
+                    Text(
+                        letter.toString(),
+                        style = style.copy(color = type),
+                        softWrap = false,
+                        modifier = Modifier
+                            .rotate(listOf(-5f, 4f, -2f, 5f, -3f)[i % 5])
+                            .background(paper)
+                            .border(1.dp, if (paper == ink) Color.White else ink)
+                            .padding(horizontal = 3.dp),
+                    )
+                }
+            }
+        }
+        Skin.Reactor -> Column(spoken) {
+            Text(
+                text.uppercase(),
+                style = style.copy(letterSpacing = 3.sp, shadow = Shadow(Color.Black, Offset(drop, drop))),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Box(
+                Modifier
+                    .width(160.dp)
+                    .height(2.dp)
+                    .background(Brush.horizontalGradient(listOf(c.accent, Color.Transparent))),
+            )
+        }
+        // Faixa na cor de destaque, com outra deslocada por trás.
+        Skin.YellowFog -> Box(spoken.rotate(-2f)) {
+            Box(Modifier.matchParentSize().offset(5.dp, 4.dp).background(c.text.copy(alpha = 0.85f)))
+            Text(
+                text.uppercase(),
+                modifier = Modifier.background(c.accent).padding(horizontal = 12.dp, vertical = 2.dp),
+                style = style.copy(color = c.onAccent),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Skin.BlueHour -> Text(
+            text.uppercase(),
+            modifier = spoken,
+            style = style.copy(color = Color.White, shadow = Shadow(c.accent, Offset(drop, drop * 0.75f))),
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        else -> Text(
+            text,
+            modifier = modifier.semantics { heading() },
+            style = style,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
 /** Título de uma tela aberta por cima das abas, com o botão de voltar. */
 @Composable
 fun SubpageHeader(title: String, onBack: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
@@ -148,16 +237,21 @@ fun SubpageHeader(title: String, onBack: () -> Unit, actions: @Composable RowSco
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconAction(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), onClick = onBack)
-        Text(
-            title,
-            style = LumenText.section,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 4.dp)
-                .semantics { heading() },
-        )
+        // Título comprido (nome de playlist) não vira recorte: cortaria letras.
+        if (title.length <= 14) {
+            ScreenHeading(title, Modifier.weight(1f).padding(start = 4.dp), LumenText.section)
+        } else {
+            Text(
+                title,
+                style = LumenText.section,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 4.dp)
+                    .semantics { heading() },
+            )
+        }
         actions()
     }
 }
