@@ -529,6 +529,16 @@ object PlayerController {
             markDirty()
         }
 
+        // O ticker só anda com a música tocando: pausado, um salto (pela tela, pelo
+        // "anterior" ou pela notificação do sistema) precisa chegar à barra por aqui.
+        override fun onPositionDiscontinuity(
+            oldPosition: Player.PositionInfo,
+            newPosition: Player.PositionInfo,
+            reason: Int,
+        ) {
+            _positionMs.value = newPosition.positionMs
+        }
+
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             if (reason == Player.MEDIA_ITEM_TRANSITION_REASON_AUTO && mediaItem != null) {
                 onAdvancedByPlayer(mediaItem.mediaId)
