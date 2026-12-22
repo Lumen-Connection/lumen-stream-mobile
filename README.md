@@ -39,7 +39,7 @@ Volumen é o novo nome do **Lumen Stream**. A versão 2.0 também traz para dent
 - O que você curte e ouve no celular volta para o computador
 
 **Deixar do seu jeito**
-- 48 temas (31 escuros e 17 claros), 19 cores de destaque, qualquer cor em hexadecimal, ou a cor da capa que está tocando
+- 54 temas (37 escuros e 17 claros), 19 cores de destaque, qualquer cor em hexadecimal, ou a cor da capa que está tocando
 - Alto contraste, modo compacto e menos movimento
 - Português e inglês
 
@@ -97,7 +97,7 @@ Volumen is the new name of **Lumen Stream**. Version 2.0 also brings in [Lumen M
 - What you like and play on the phone goes back to the computer
 
 **Make it yours**
-- 48 themes (31 dark, 17 light), 19 accent colours, any hex colour, or the colour of the current cover
+- 54 themes (37 dark, 17 light), 19 accent colours, any hex colour, or the colour of the current cover
 - High contrast, compact mode and reduced motion
 - Portuguese and English
 

@@ -1,5 +1,8 @@
 package com.lumenconnection.stream.ui.theme
 
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontWeight
+import com.lumenconnection.stream.R
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -39,6 +42,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.max
 import kotlin.math.min
@@ -56,7 +60,9 @@ enum class Skin(val id: String) {
     BlueHour("blue-hour"),
     YellowFog("yellow-fog"),
     RedHeist("red-heist"),
-    Reactor("reactor");
+    Reactor("reactor"),
+    NightCity("night-city"),
+    SandPlague("sand-plague");
 
     companion object {
         fun of(paletteId: String): Skin? = entries.firstOrNull { it.id == paletteId }
@@ -71,7 +77,12 @@ val LocalScene = staticCompositionLocalOf<Scene?> { null }
 /** Fonte dos títulos, entre as que todo Android tem. */
 fun Skin.titleFont(): FontFamily = when (this) {
     Skin.RedHeist -> FontFamily(Typeface.create("sans-serif-condensed", Typeface.BOLD))
-    Skin.Reactor -> FontFamily.Serif
+    Skin.Reactor, Skin.SandPlague -> FontFamily.Serif
+    // A fonte da interface do jogo (OFL, em assets/licenses).
+    Skin.NightCity -> FontFamily(
+        Font(R.font.rajdhani_medium, FontWeight.Normal),
+        Font(R.font.rajdhani_bold, FontWeight.Bold),
+    )
     Skin.BlueHour -> FontFamily.SansSerif
     Skin.YellowFog -> FontFamily(Typeface.create("sans-serif-black", Typeface.NORMAL))
 }
@@ -159,6 +170,17 @@ private fun hexagon(c: Offset, r: Float) = polygon(
     List(6) { c + Offset(cos(it * PI / 3).toFloat() * r, sin(it * PI / 3).toFloat() * r) },
 )
 
+/** As duas cores de neon que acompanham o amarelo da cidade. */
+internal val NeonCyan = Color(0xFF00E5FF)
+internal val NeonRed = Color(0xFFFF2A6D)
+
+/** Prédios do fundo: começo e largura em fração da largura, altura em fração da altura. */
+private val SKYLINE = listOf(
+    Triple(0.10f, 0.10f, 0.13f), Triple(0.22f, 0.13f, 0.22f), Triple(0.37f, 0.08f, 0.17f),
+    Triple(0.47f, 0.11f, 0.30f), Triple(0.60f, 0.10f, 0.19f), Triple(0.72f, 0.12f, 0.26f),
+    Triple(0.85f, 0.07f, 0.35f), Triple(0.93f, 0.08f, 0.15f),
+)
+
 private val ROMAN = listOf("XII", "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI")
 
 private fun glyphWidth(letter: Char) = if (letter == 'I') 1.0f else 1.8f
@@ -214,6 +236,41 @@ fun DrawScope.skinTrail(skin: Skin, from: Float, to: Float, y: Float, c: LumenCo
             bar(2.5f, c.accent)
             bar(0.75f, mix(c.accent, Color.White, 0.7f))
         }
+        Skin.NightCity -> {
+            // Blocos cortados em diagonal, como as barras da interface do jogo.
+            bar(0.5f, NeonRed.copy(alpha = 0.6f))
+            var x = from
+            while (x < to) {
+                val end = min(x + 8 * u, to)
+                drawPath(
+                    polygon(listOf(
+                        Offset(x + 3 * u, y - 4 * u), Offset(end + 3 * u, y - 4 * u),
+                        Offset(end, y + 2 * u), Offset(x, y + 2 * u),
+                    )),
+                    c.accent,
+                )
+                drawRect(NeonCyan, Offset(x, y + 4 * u), Size(min(5 * u, to - x), u))
+                x += 11 * u
+            }
+            drawRect(NeonCyan, Offset(to - 2 * u, y - 7 * u), Size(2 * u, 14 * u))
+        }
+        Skin.SandPlague -> {
+            // Pincelada de tinta, de espessura irregular, com as horas riscadas.
+            var x = from
+            while (x < to) {
+                val half = (1.6f + abs(sin(x / u * 0.21f)) * 1.6f) * u
+                drawRect(c.accent, Offset(x, y - half), Size(min(3.2f * u, to - x), half * 1.8f))
+                x += 3 * u
+            }
+            var tick = from + 14 * u
+            while (tick < to) {
+                drawLine(
+                    c.text.copy(alpha = 0.75f), Offset(tick + 1.5f * u, y - 6.5f * u),
+                    Offset(tick - 1.5f * u, y + 6.5f * u), 1.4f * u,
+                )
+                tick += 22 * u
+            }
+        }
     }
 }
 
@@ -234,6 +291,24 @@ fun DrawScope.skinGoal(skin: Skin, at: Offset, c: LumenColors) {
         Skin.Reactor -> {
             drawPath(hexagon(at, 7 * u), c.muted, style = line)
             drawCircle(c.accent, 2 * u, at)
+        }
+        Skin.NightCity -> {
+            for (side in listOf(-1f, 1f)) {
+                val x = at.x + side * 6 * u
+                val corner = Path().apply {
+                    moveTo(x - side * 3.5f * u, at.y - 6 * u)
+                    lineTo(x, at.y - 6 * u)
+                    lineTo(x, at.y + 6 * u)
+                    lineTo(x - side * 3.5f * u, at.y + 6 * u)
+                }
+                drawPath(corner, c.muted, style = line)
+            }
+            drawCircle(NeonCyan, 1.8f * u, at)
+        }
+        Skin.SandPlague -> {
+            drawCircle(c.muted, 7 * u, at, style = line)
+            drawLine(c.muted, at, at + Offset(0f, -5.5f * u), 1.5f * u)
+            drawLine(c.accent, at, at + Offset(3.5f * u, 2 * u), 1.5f * u)
         }
     }
 }
@@ -353,6 +428,35 @@ fun DrawScope.skinTraveler(skin: Skin, at: Offset, s: Float, c: LumenColors, art
             box(1f, -1.8f, 4.6f, 1.8f, 0f, c.bg)
             line(v(8f, 0f), v(19f, 0f), 1.8f, c.accent)
         }
+        Skin.NightCity -> {
+            line(v(-24f, -3f), v(-15f, -3f), 1.3f, NeonRed)
+            line(v(-29f, 1f), v(-15f, 1f), 1.3f, NeonRed)
+            for (x in listOf(-10f, 11f)) {
+                drawCircle(c.bg, 5.5f * u, v(x, 5f))
+                drawCircle(c.text, 5.5f * u, v(x, 5f), style = Stroke(2 * u))
+                drawCircle(NeonCyan, 1.5f * u, v(x, 5f))
+            }
+            line(v(11f, 5f), v(7f, -4f), 1.8f, c.text)
+            val body = polygon(listOf(v(-13f, -2f), v(3f, -7f), v(10f, -5f), v(13f, 1f), v(4f, 3f), v(-7f, 3f)))
+            drawPath(body, c.bg, style = Stroke(2.4f * u))
+            drawPath(body, c.accent)
+            line(v(3f, -5f), v(10f, -2.5f), 1.8f, NeonCyan)
+            line(v(-9f, 0f), v(1f, 0f), 1f, c.bg)
+        }
+        Skin.SandPlague -> {
+            val leather = mix(c.bg, c.text, 0.3f)
+            val bone = mix(c.text, c.bg, 0.08f)
+            drawCircle(leather, 9 * u, v(-4f, 0f))
+            box(-10f, -14f, 2f, -7f, 2f, leather)
+            line(v(-16f, -7f), v(8f, -7f), 2.6f, leather)
+            line(v(-10f, -8.8f), v(2f, -8.8f), 1.4f, c.accent)
+            val beak = polygon(listOf(v(0f, -4.5f), v(8f, -3.5f), v(20f, 7.5f), v(0f, 4.5f)))
+            drawPath(beak, c.bg, style = Stroke(2 * u))
+            drawPath(beak, bone)
+            line(v(6f, 0f), v(14f, 4.5f), 0.8f, leather)
+            drawCircle(c.bg, 3.2f * u, v(-1f, -2f))
+            drawCircle(c.accent, 3.2f * u, v(-1f, -2f), style = Stroke(1.4f * u))
+        }
     }
 }
 
@@ -365,6 +469,8 @@ private fun Skin.focus(): Float = when (this) {
     Skin.RedHeist -> 0.55f
     Skin.Reactor -> 0.67f
     Skin.YellowFog -> 0.2f
+    Skin.NightCity -> 0.75f
+    Skin.SandPlague -> 0.5f
 }
 
 private fun DrawScope.userBackdrop(skin: Skin, image: SkinImage, c: LumenColors) {
@@ -379,7 +485,75 @@ private fun DrawScope.userBackdrop(skin: Skin, image: SkinImage, c: LumenColors)
         srcSize = IntSize(w, h),
         dstSize = IntSize(size.width.roundToInt(), size.height.roundToInt()),
     )
-    drawRect(c.bg.copy(alpha = image.dim))
+    when (skin) {
+        // Pouca cobertura: o amarelo é o que se quer ver.
+        Skin.NightCity -> drawRect(
+            Brush.horizontalGradient(listOf(c.bg.copy(alpha = 0.40f), c.bg.copy(alpha = 0.10f))),
+        )
+        // A arte já é escura; coberta como as outras, o vermelho sumiria.
+        Skin.SandPlague -> drawRect(c.bg.copy(alpha = 0.25f))
+        else -> drawRect(c.bg.copy(alpha = image.dim))
+    }
+}
+
+/** Bordas escurecidas, filete duplo, poeira e os doze dias marcados no pé. */
+private fun DrawScope.plagueFrame(c: LumenColors) {
+    val u = 1.dp.toPx()
+    val edge = Color.Black.copy(alpha = 0.75f)
+    val deep = min(size.width, size.height) * 0.2f
+    val fade = listOf(edge, Color.Transparent)
+    val back = listOf(Color.Transparent, edge)
+    drawRect(Brush.verticalGradient(fade, 0f, deep), size = Size(size.width, deep))
+    drawRect(
+        Brush.verticalGradient(back, size.height - deep, size.height),
+        Offset(0f, size.height - deep), Size(size.width, deep),
+    )
+    drawRect(Brush.horizontalGradient(fade, 0f, deep), size = Size(deep, size.height))
+    drawRect(
+        Brush.horizontalGradient(back, size.width - deep, size.width),
+        Offset(size.width - deep, 0f), Size(deep, size.height),
+    )
+    for ((inset, alpha) in listOf(4 * u to 0.75f, 8 * u to 0.35f)) {
+        drawRect(
+            c.accent.copy(alpha = alpha), Offset(inset, inset),
+            Size(size.width - inset * 2, size.height - inset * 2), style = Stroke(u),
+        )
+    }
+    for (day in 0 until 12) {
+        val x = size.width / 2 - 66 * u + day * 12 * u
+        val base = size.height - 9 * u
+        drawLine(c.text.copy(alpha = 0.45f), Offset(x, base), Offset(x + 2 * u, base - 8 * u), 2 * u)
+    }
+    for (n in 0 until 50) {
+        val at = Offset(size.width * (n * 0.618f % 1f), size.height * (n * 0.414f % 1f))
+        drawCircle(c.text.copy(alpha = 0.14f), (0.8f + (n % 3) * 0.5f) * u, at)
+    }
+}
+
+/** Moldura por cima do fundo, tanto do desenho quanto da imagem da pessoa. */
+private fun DrawScope.skinOverlay(skin: Skin, c: LumenColors) {
+    if (skin == Skin.SandPlague) plagueFrame(c)
+    if (skin != Skin.NightCity) return
+    val u = 1.dp.toPx()
+    var y = 0f
+    while (y < size.height) {
+        drawRect(Color.Black.copy(alpha = 0.13f), Offset(0f, y), Size(size.width, u))
+        y += 4 * u
+    }
+    val inset = 5 * u
+    val arm = 24 * u
+    for ((x, dx) in listOf(inset to 1f, size.width - inset to -1f)) {
+        for ((cy, dy) in listOf(inset to 1f, size.height - inset to -1f)) {
+            val corner = Offset(x, cy)
+            drawLine(c.accent.copy(alpha = 0.8f), corner, corner + Offset(dx * arm, 0f), 2 * u)
+            drawLine(c.accent.copy(alpha = 0.8f), corner, corner + Offset(0f, dy * arm), 2 * u)
+        }
+    }
+    for (n in 0 until 24) {
+        val x = size.width / 2 - 96 * u + n * 8 * u
+        val tall = if (n % 6 == 0) 8 * u else 4 * u
+        drawLine(NeonRed.copy(alpha = 0.7f), Offset(x, inset), Offset(x, inset + tall), u)
+    }
 }
 
 /** O desenho discreto do app, atrás do conteúdo. */
@@ -457,6 +631,65 @@ private fun DrawScope.drawnBackdrop(skin: Skin, c: LumenColors) {
                     drawPath(hexagon(core, w * r), tint(alpha), style = Stroke(width * u))
                 }
         }
+        Skin.NightCity -> {
+            // Sol cortado em fatias atrás dos prédios.
+            val sun = Offset(w * 0.7f, h * 0.68f)
+            val r = w * 0.26f
+            drawCircle(NeonRed.copy(alpha = 0.10f), r, sun)
+            for (n in 0 until 5) {
+                drawRect(c.bg, Offset(sun.x - r, sun.y + r * 0.17f * n), Size(r * 2, (2 + n) * u))
+            }
+            SKYLINE.forEachIndexed { i, (x, wide, tall) ->
+                val top = h * (1 - tall)
+                drawRect(tint(0.05f), Offset(w * x, top), Size(w * wide, h - top))
+                drawLine(tint(0.3f), Offset(w * x, top), Offset(w * (x + wide), top), 1.5f * u)
+                val color = (if (i % 2 == 0) NeonCyan else NeonRed).copy(alpha = 0.3f)
+                var y = top + 10 * u
+                while (y < h - 6 * u) {
+                    drawRect(color, Offset(w * (x + wide / 2) - 2 * u, y), Size(4 * u, 2 * u))
+                    y += 16 * u
+                }
+            }
+        }
+        Skin.SandPlague -> {
+            // O grande relógio.
+            val center = Offset(w * 0.72f, h * 0.22f)
+            val r = w * 0.42f
+            drawCircle(tint(0.10f), r, center)
+            drawCircle(c.bg.copy(alpha = 0.75f), r * 0.7f, center)
+            drawCircle(tint(0.35f), r, center, style = Stroke(3 * u))
+            drawCircle(tint(0.3f), r * 0.93f, center, style = Stroke(u))
+            fun polar(turn: Float, x: Float, y: Float): Offset {
+                val angle = turn * 2 * PI
+                val cos = cos(angle).toFloat()
+                val sin = sin(angle).toFloat()
+                return center + Offset(x * cos - y * sin, x * sin + y * cos) * (r / 14f)
+            }
+            for (n in 0 until 60) {
+                val turn = n / 60f
+                val from = if (n % 5 == 0) -13f else -13.5f
+                drawLine(tint(0.3f), polar(turn, 0f, from), polar(turn, 0f, -14f), u)
+            }
+            ROMAN.forEachIndexed { hour, numeral ->
+                val turn = hour / 12f
+                var x = -numeral.sumOf { glyphWidth(it).toDouble() }.toFloat() / 2
+                for (letter in numeral) {
+                    for ((x0, y0, x1, y1) in glyph(letter)) {
+                        drawLine(tint(0.45f), polar(turn, x + x0, y0 + 1), polar(turn, x + x1, y1 + 1), 2 * u)
+                    }
+                    x += glyphWidth(letter)
+                }
+            }
+            drawLine(tint(0.3f), center, polar(-0.09f, 0f, -9f), 3 * u)
+            drawLine(tint(0.3f), center, polar(0.31f, 0f, -6.5f), 4 * u)
+            // Capim da estepe, sempre igual: o desenho não pode tremer.
+            for (n in 0 until (w / (9 * u)).toInt()) {
+                val root = Offset(n * 9 * u, h)
+                val tall = (16 + abs(sin(n * 2.3f)) * 26) * u
+                val lean = sin(n * 1.7f) * 9 * u
+                drawLine(tint(0.22f), root, root + Offset(lean, -tall), u)
+            }
+        }
     }
 }
 
@@ -470,6 +703,7 @@ fun Modifier.skinBackdrop(): Modifier {
         val area = Rect(Offset.Zero, size)
         clipRect(area.left, area.top, area.right, area.bottom) {
             if (image != null) userBackdrop(scene.skin, image, c) else drawnBackdrop(scene.skin, c)
+            skinOverlay(scene.skin, c)
         }
     }
 }

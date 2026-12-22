@@ -20,9 +20,9 @@ import org.junit.Test
 class PalettesTest {
 
     @Test
-    fun `sao os 48 temas do desktop, sem id repetido`() {
-        assertEquals(52, Palettes.size)
-        assertEquals(52, Palettes.map { it.id }.toSet().size)
+    fun `sao os 54 temas do desktop, sem id repetido`() {
+        assertEquals(54, Palettes.size)
+        assertEquals(54, Palettes.map { it.id }.toSet().size)
         assertEquals(19, Accents.size)
     }
 

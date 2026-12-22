@@ -1,5 +1,12 @@
 package com.lumenconnection.stream.ui
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import com.lumenconnection.stream.ui.theme.NeonCyan
+import com.lumenconnection.stream.ui.theme.NeonRed
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
@@ -184,6 +191,45 @@ fun ScreenHeading(text: String, modifier: Modifier = Modifier, style: TextStyle 
                     )
                 }
             }
+        }
+        // Cores separadas, como num sinal com defeito.
+        Skin.NightCity -> Column(spoken) {
+            Box {
+                val upper = text.uppercase()
+                listOf(-drop to NeonCyan, drop to NeonRed, 0f to c.text).forEach { (shift, color) ->
+                    Text(
+                        upper,
+                        modifier = Modifier.graphicsLayer { translationX = shift },
+                        style = style.copy(color = color),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(Modifier.width(84.dp).height(4.dp).background(c.accent))
+                Box(Modifier.width(8.dp).height(4.dp).background(NeonCyan))
+                Box(Modifier.width(24.dp).height(4.dp).background(NeonRed))
+            }
+        }
+        // Mostrador ao lado, maiúsculas e uma pincelada vermelha.
+        Skin.SandPlague -> Row(spoken, verticalAlignment = Alignment.CenterVertically) {
+            Canvas(Modifier.padding(end = 10.dp).size(22.dp)) {
+                val r = size.minDimension / 2 - 2.dp.toPx()
+                val w = 2.5.dp.toPx()
+                drawCircle(c.accent, r, style = Stroke(w))
+                drawLine(c.accent, center, center + Offset(0f, -r * 0.75f), w)
+                drawLine(c.accent, center, center + Offset(r * 1.2f, r * 1.2f), w)
+            }
+            Text(
+                text.uppercase(),
+                modifier = Modifier.drawBehind {
+                    drawRect(c.accent, Offset(0f, size.height), Size(size.width, 4.dp.toPx()))
+                },
+                style = style.copy(letterSpacing = 2.sp, shadow = Shadow(Color.Black, Offset(drop, drop))),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
         Skin.Reactor -> Column(spoken) {
             Text(
