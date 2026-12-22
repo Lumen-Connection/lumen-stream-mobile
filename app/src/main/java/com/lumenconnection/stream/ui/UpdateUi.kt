@@ -37,6 +37,7 @@ import kotlinx.coroutines.launch
  */
 private fun startUpdate(context: Context, scope: CoroutineScope) {
     if (!context.packageManager.canRequestPackageInstalls()) {
+        AppUpdater.waitForPermission()
         context.startActivity(
             Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:${context.packageName}"))
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
@@ -86,10 +87,29 @@ fun UpdateBanner() {
         }
         is AppUpdater.State.Downloading -> LumenCard { Progress(s) }
         is AppUpdater.State.Installing -> LumenCard {
-            Text(stringResource(R.string.update_installing, s.version), style = LumenText.body)
+            Text(stringResource(R.string.update_installing, s.info.version), style = LumenText.body)
+        }
+        // Recusa do Android: quem começou pelo Início precisa ver o motivo ali mesmo.
+        is AppUpdater.State.Error -> if (s.hint != null) LumenCard {
+            Text(errorText(s), style = LumenText.small.copy(color = Lumen.colors.danger))
+            Buttons {
+                LumenButton(stringResource(R.string.update_later), AppUpdater::dismissError, kind = ButtonKind.Soft)
+            }
         }
         else -> Unit
     }
+}
+
+/** A dica em palavras simples primeiro; o erro do sistema inteiro logo abaixo. */
+@Composable
+private fun errorText(error: AppUpdater.State.Error): String {
+    val failed = stringResource(R.string.update_failed, error.message)
+    val hint = when (error.hint) {
+        AppUpdater.Hint.BLOCKED -> stringResource(R.string.update_hint_blocked)
+        AppUpdater.Hint.STORAGE -> stringResource(R.string.update_hint_storage)
+        null -> return failed
+    }
+    return "$hint\n$failed"
 }
 
 @Composable
@@ -141,8 +161,8 @@ fun UpdateSettingsCard(onAutoCheck: (Boolean) -> Unit) {
         val status = when (val s = state) {
             AppUpdater.State.Checking -> stringResource(R.string.update_checking)
             AppUpdater.State.UpToDate -> stringResource(R.string.update_up_to_date)
-            is AppUpdater.State.Installing -> stringResource(R.string.update_installing, s.version)
-            is AppUpdater.State.Error -> stringResource(R.string.update_failed, s.message)
+            is AppUpdater.State.Installing -> stringResource(R.string.update_installing, s.info.version)
+            is AppUpdater.State.Error -> errorText(s)
             else -> null
         }
         (state as? AppUpdater.State.Downloading)?.let { Progress(it) }

@@ -77,7 +77,8 @@ class AppUpdaterFlowTest {
     fun `versao nova baixa, confere e vai para o instalador`() = runBlocking {
         assertEquals("9.9.9", available().version)
         AppUpdater.downloadAndInstall(app)
-        assertEquals(AppUpdater.State.Installing("9.9.9"), AppUpdater.state.value)
+        val installing = AppUpdater.state.value
+        assertTrue("$installing", installing is AppUpdater.State.Installing && installing.info.version == "9.9.9")
         val downloaded = File(app.cacheDir, "updates/app-universal-release.apk")
         assertEquals(hex(apk), hex(downloaded.readBytes()))
         val session = app.packageManager.packageInstaller.allSessions.single()
@@ -101,9 +102,35 @@ class AppUpdaterFlowTest {
             Intent(AppUpdater.ACTION_INSTALL_STATUS)
                 .putExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE_ABORTED),
         )
-        assertTrue(AppUpdater.state.value is AppUpdater.State.Error)
+        assertEquals(AppUpdater.Hint.BLOCKED, (AppUpdater.state.value as AppUpdater.State.Error).hint)
         AppUpdater.dismissError()
         assertEquals(AppUpdater.State.Idle, AppUpdater.state.value)
+    }
+
+    @Test
+    fun `instalador sem resposta devolve o botao ao voltar para o app`() = runBlocking {
+        available()
+        AppUpdater.downloadAndInstall(app)
+        AppUpdater.onAppResumed(app, graceMs = 0)
+        assertTrue(AppUpdater.state.value is AppUpdater.State.Available)
+    }
+
+    @Test
+    fun `depois da permissao a atualizacao segue sozinha`() = runBlocking {
+        available()
+        shadowOf(app.packageManager).setCanRequestPackageInstalls(true)
+        AppUpdater.waitForPermission()
+        AppUpdater.onAppResumed(app)
+        assertTrue(AppUpdater.state.value is AppUpdater.State.Installing)
+    }
+
+    @Test
+    fun `sem a permissao o botao continua la`() = runBlocking {
+        available()
+        shadowOf(app.packageManager).setCanRequestPackageInstalls(false)
+        AppUpdater.waitForPermission()
+        AppUpdater.onAppResumed(app)
+        assertTrue(AppUpdater.state.value is AppUpdater.State.Available)
     }
 
     @Test

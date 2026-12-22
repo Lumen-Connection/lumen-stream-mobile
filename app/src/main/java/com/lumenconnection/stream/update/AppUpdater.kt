@@ -10,6 +10,7 @@ import android.util.Log
 import com.lumenconnection.stream.BuildConfig
 import com.lumenconnection.stream.Graph
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -60,9 +61,20 @@ object AppUpdater {
         data object UpToDate : State
         data class Available(val info: ReleaseInfo) : State
         data class Downloading(val version: String, val progress: Float) : State
-        data class Installing(val version: String) : State
-        data class Error(val message: String) : State
+        data class Installing(val info: ReleaseInfo, val attempt: Int) : State
+        data class Error(val message: String, val hint: Hint? = null) : State
     }
+
+    /** O que dizer a quem usa quando o Android recusa a instalação. */
+    enum class Hint { BLOCKED, STORAGE }
+
+    private const val INSTALL_GRACE_MS = 15_000L
+
+    /** O usuário foi mandado à tela de permissão: ao voltar, a atualização segue sozinha. */
+    @Volatile private var awaitingPermission = false
+
+    @Volatile private var currentSession = -1
+    private var attempts = 0
 
     private val _state = MutableStateFlow<State>(State.Idle)
     val state: StateFlow<State> = _state.asStateFlow()
@@ -214,7 +226,7 @@ object AppUpdater {
                 }
                 file
             }
-            _state.value = State.Installing(info.version)
+            _state.value = State.Installing(info, ++attempts)
             withContext(Dispatchers.IO) { install(context, file) }
         } catch (e: Exception) {
             Log.w(TAG, "update failed", e)
@@ -256,7 +268,10 @@ object AppUpdater {
         val installer = context.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
             .apply { setAppPackageName(context.packageName) }
+        // Uma tentativa anterior que ficou sem resposta não pode sobrar aberta.
+        installer.mySessions.forEach { runCatching { installer.abandonSession(it.sessionId) } }
         val sessionId = installer.createSession(params)
+        currentSession = sessionId
         installer.openSession(sessionId).use { session ->
             session.openWrite("lumen-stream.apk", 0, apk.length()).use { out ->
                 apk.inputStream().use { it.copyTo(out) }
@@ -271,15 +286,46 @@ object AppUpdater {
         }
     }
 
-    internal fun onInstallStatus(status: Int, message: String?) {
+    fun waitForPermission() {
+        awaitingPermission = true
+    }
+
+    /**
+     * Chamado quando o app volta à frente. Retoma a atualização depois da permissão
+     * e devolve o botão se o instalador ficou sem responder.
+     */
+    suspend fun onAppResumed(context: Context, graceMs: Long = INSTALL_GRACE_MS) {
+        if (awaitingPermission) {
+            awaitingPermission = false
+            if (context.packageManager.canRequestPackageInstalls()) downloadAndInstall(context)
+            return
+        }
+        val installing = _state.value as? State.Installing ?: return
+        delay(graceMs)
+        _state.compareAndSet(installing, State.Available(installing.info))
+    }
+
+    fun hintFor(status: Int, message: String?): Hint? = when {
+        status == PackageInstaller.STATUS_FAILURE_STORAGE -> Hint.STORAGE
+        status == PackageInstaller.STATUS_FAILURE_BLOCKED ||
+            status == PackageInstaller.STATUS_FAILURE_ABORTED ||
+            message?.contains("VERIFICATION") == true -> Hint.BLOCKED
+        else -> null
+    }
+
+    internal fun onInstallStatus(status: Int, message: String?, sessionId: Int = -1) {
+        // Resposta atrasada de uma tentativa já descartada.
+        if (sessionId != -1 && sessionId != currentSession) return
         if (status == PackageInstaller.STATUS_SUCCESS) return // o app é substituído
         if (status != PackageInstaller.STATUS_PENDING_USER_ACTION) {
-            _state.value = State.Error(message ?: "Install failed ($status)")
+            _state.value = State.Error(message ?: "Install failed ($status)", hintFor(status, message))
         }
     }
 
     internal fun resetForTest() {
         _state.value = State.Idle
+        awaitingPermission = false
+        currentSession = -1
     }
 
     /** Limpa um erro exibido (ex.: usuário cancelou a confirmação do sistema). */
@@ -304,6 +350,10 @@ class InstallStatusReceiver : BroadcastReceiver() {
             }
             confirm?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)?.let(context::startActivity)
         }
-        AppUpdater.onInstallStatus(status, intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE))
+        AppUpdater.onInstallStatus(
+            status,
+            intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE),
+            intent.getIntExtra(PackageInstaller.EXTRA_SESSION_ID, -1),
+        )
     }
 }

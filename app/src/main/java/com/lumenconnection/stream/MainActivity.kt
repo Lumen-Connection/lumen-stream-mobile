@@ -30,6 +30,7 @@ import com.lumenconnection.stream.ui.AppNav
 import com.lumenconnection.stream.ui.theme.LumenTheme
 import com.lumenconnection.stream.ui.theme.colorFromHex
 import com.lumenconnection.stream.update.AppUpdater
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -76,6 +77,14 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         intent.getStringExtra(EXTRA_SHARED_URL)?.let { sharedUrl = it }
+    }
+
+    private var updateResume: Job? = null
+
+    override fun onResume() {
+        super.onResume()
+        updateResume?.cancel()
+        updateResume = inBackground("update resume") { AppUpdater.onAppResumed(applicationContext) }
     }
 
     override fun onStop() {
