@@ -36,7 +36,7 @@ import java.io.IOException
 internal class DownloadRunner(
     private val context: Context,
     private val isCancelled: (Long) -> Boolean,
-    private val onProgress: (title: String, progress: Float) -> Unit,
+    private val onProgress: (title: String, progress: Float, converting: Boolean) -> Unit,
 ) {
     private val queue get() = Graph.downloads.downloadDao()
 
@@ -51,7 +51,7 @@ internal class DownloadRunner(
 
     suspend fun run(task: DownloadTask) {
         queue.setProgress(task.id, 0f, DownloadStatus.RUNNING, null, task.title)
-        onProgress(task.title ?: task.url, 0f)
+        onProgress(task.title ?: task.url, 0f, false)
         try {
             download(task)
             // Uma tarefa cancelada no último instante não vira "concluída".
@@ -199,7 +199,10 @@ internal class DownloadRunner(
             )
             suspend fun attempt() = YtDlpEngine.download(
                 task.url, dir, request, task.id.toString(),
-            ) { report(throttle, task.id, YTDLP, task.title, it) }
+            ) { progress, converting ->
+                val status = if (converting) DownloadStatus.PROCESSING else DownloadStatus.RUNNING
+                report(throttle, task.id, YTDLP, task.title, progress, status)
+            }
 
             val files = try {
                 attempt()
@@ -352,7 +355,7 @@ internal class DownloadRunner(
         if (!throttle.shouldEmit(progress)) return
         // Os dois motores avisam por callback comum, em thread de trabalho.
         runBlocking { queue.setProgress(id, progress, status, engine, title) }
-        onProgress(title.orEmpty(), progress)
+        onProgress(title.orEmpty(), progress, status == DownloadStatus.PROCESSING)
     }
 
     companion object {

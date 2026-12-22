@@ -1,5 +1,11 @@
 package com.lumenconnection.stream.download
 
+import android.app.Notification
+import android.app.NotificationManager
+import org.robolectric.Robolectric
+import org.robolectric.Shadows.shadowOf
+import org.junit.Assert.assertFalse
+import com.lumenconnection.stream.extractor.YtDlpEngine
 import android.graphics.Bitmap
 import android.net.Uri
 import com.lumenconnection.stream.Graph
@@ -47,7 +53,7 @@ class DownloadRunnerTest {
     private fun run(url: String, format: String): DownloadTask = runBlocking {
         val dao = Graph.downloads.downloadDao()
         val id = dao.insert(DownloadTask(url = url, format = format))
-        DownloadRunner(graph.context, cancelled::contains) { _, _ -> }.run(dao.byId(id)!!)
+        DownloadRunner(graph.context, cancelled::contains) { _, _, _ -> }.run(dao.byId(id)!!)
         dao.byId(id)!!
     }
 
@@ -80,6 +86,33 @@ class DownloadRunnerTest {
         assertTrue(items.first().file().path.replace('\\', '/').endsWith("Pictures/Volumen/${items.first().file().name}"))
         assertArrayEquals(gif, items.first().file().readBytes())
         assertEquals("imagem não vira música", 0, runBlocking { Graph.db.trackDao().observeCount().first() })
+    }
+
+    @Test
+    fun `fim da fila avisa que finalizou`() {
+        server.start()
+        val gif = "GIF89a".toByteArray() + ByteArray(5000) { it.toByte() }
+        server.enqueue(MockResponse.Builder().body(Buffer().write(gif)).build())
+        runBlocking {
+            Graph.downloads.downloadDao()
+                .insert(DownloadTask(url = server.url("/gato.gif").toString(), format = DownloadFormat.VIDEO_BEST.name))
+        }
+        val service = Robolectric.buildService(DownloadService::class.java).create().startCommand(0, 1).get()
+        val notifications = shadowOf(service.getSystemService(NotificationManager::class.java))
+        var done: Notification? = null
+        for (i in 0 until 500) {
+            done = notifications.getNotification(DownloadService.DONE_NOTIF_ID)
+            if (done != null) break
+            Thread.sleep(10)
+        }
+        assertEquals("gato", shadowOf(done!!).contentText.toString())
+    }
+
+    @Test
+    fun `reconhece as etapas de conversao do yt-dlp`() {
+        assertTrue(YtDlpEngine.isConverting("[ExtractAudio] Destination: a.mp3"))
+        assertTrue(YtDlpEngine.isConverting("[Merger] Merging formats into \"a.mp4\""))
+        assertFalse(YtDlpEngine.isConverting("[download] 100% of 3.00MiB"))
     }
 
     @Test

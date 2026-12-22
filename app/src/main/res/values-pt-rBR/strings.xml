@@ -148,6 +148,11 @@
     <!-- Downloads -->
     <string name="download_failed">A sincronização falhou</string>
     <string name="download_notification_title">Baixando</string>
+    <string name="download_done_title">Finalizado</string>
+    <plurals name="download_done_count">
+        <item quantity="one">%d download finalizado</item>
+        <item quantity="other">%d downloads finalizados</item>
+    </plurals>
     <string name="downloads_queue">Fila e histórico</string>
     <string name="err_403">Acesso negado (403). O yt-dlp foi atualizado automaticamente — tente de novo. Se persistir, aguarde alguns minutos.</string>
     <string name="err_404">Conteúdo não encontrado (404).</string>
@@ -334,7 +339,7 @@
     <string name="help_version">Versão %1$s</string>
 
     <!-- Atualizações -->
-    <string name="update_auto_check">Procurar atualizações ao abrir (1× por dia)</string>
+    <string name="update_auto_check">Procurar atualizações ao abrir (no máximo a cada 6 h)</string>
     <string name="update_available_body">Você tem a versão %1$s.</string>
     <string name="update_available_title">Volumen %1$s disponível</string>
     <string name="update_check_now">Verificar agora</string>

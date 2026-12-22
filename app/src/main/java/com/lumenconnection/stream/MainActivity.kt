@@ -58,7 +58,6 @@ class MainActivity : ComponentActivity() {
             sharedUrl = intent?.getStringExtra(EXTRA_SHARED_URL)
             requestNeededPermissions()
             inBackground("resume downloads") { DownloadService.resumeInterrupted(applicationContext) }
-            inBackground("update check") { AppUpdater.autoCheck() }
             // Falhar é normal (fora de casa, PC desligado).
             inBackground("auto sync") { AutoSync.maybeSync(applicationContext) }
         }
@@ -85,6 +84,8 @@ class MainActivity : ComponentActivity() {
         super.onResume()
         updateResume?.cancel()
         updateResume = inBackground("update resume") { AppUpdater.onAppResumed(applicationContext) }
+        // Aqui, e não no onCreate: o app costuma ficar dias aberto em segundo plano.
+        inBackground("update check") { AppUpdater.autoCheck() }
     }
 
     override fun onStop() {

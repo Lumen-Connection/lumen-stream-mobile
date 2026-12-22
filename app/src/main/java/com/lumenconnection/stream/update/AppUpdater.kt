@@ -43,7 +43,7 @@ object AppUpdater {
     private const val TAG = "AppUpdater"
     private const val REPO = "Lumen-Connection/lumen-stream-mobile"
     private const val CHECKSUMS_ASSET = "SHA256SUMS.txt"
-    private const val DAY_MS = 24L * 60 * 60 * 1000
+    private const val AUTO_CHECK_INTERVAL_MS = 6L * 60 * 60 * 1000
     const val ACTION_INSTALL_STATUS = "com.lumenconnection.stream.UPDATE_INSTALL_STATUS"
 
     data class Asset(val name: String, val url: String, val size: Long)
@@ -163,14 +163,21 @@ object AppUpdater {
 
     // ---- rede / instalação ----
 
-    /** Verificação automática ao abrir o app: respeita o ajuste e o limite diário. */
+    /**
+     * Verificação automática ao abrir o app ou voltar para ele: respeita o ajuste e o
+     * intervalo. Só a que dá certo conta; sem internet, a próxima volta tenta de novo.
+     */
     suspend fun autoCheck() {
         val settings = Graph.settings
         if (!settings.autoCheckUpdates.first()) return
         val now = System.currentTimeMillis()
-        if (now - settings.lastAppUpdateCheck.first() < DAY_MS) return
-        settings.setLastAppUpdateCheck(now)
+        if (now - settings.lastAppUpdateCheck.first() < AUTO_CHECK_INTERVAL_MS) return
+        // Não passa por cima de uma atualização em andamento nem do motivo de uma recusa.
+        val s = _state.value
+        if (s !is State.Idle && s !is State.UpToDate && !(s is State.Error && s.hint == null)) return
         check()
+        val result = _state.value
+        if (result is State.UpToDate || result is State.Available) settings.setLastAppUpdateCheck(now)
     }
 
     suspend fun check() {
