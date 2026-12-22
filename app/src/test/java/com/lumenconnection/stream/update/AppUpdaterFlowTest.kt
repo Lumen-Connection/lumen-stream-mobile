@@ -5,6 +5,7 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import androidx.test.core.app.ApplicationProvider
 import com.lumenconnection.stream.BuildConfig
+import com.lumenconnection.stream.TestGraph
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
@@ -15,6 +16,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -28,6 +30,8 @@ import java.security.MessageDigest
  */
 @RunWith(RobolectricTestRunner::class)
 class AppUpdaterFlowTest {
+
+    @get:Rule val graph = TestGraph()
 
     private val app: Application = ApplicationProvider.getApplicationContext()
     private val server = MockWebServer()
@@ -152,6 +156,22 @@ class AppUpdaterFlowTest {
         val s = AppUpdater.state.value
         assertTrue("$s", s is AppUpdater.State.Error && "SHA256SUMS" in s.message)
         assertTrue(app.packageManager.packageInstaller.allSessions.isEmpty())
+    }
+
+    @Test
+    fun `checagem automatica que falha nao gasta o intervalo`() = runBlocking {
+        AppUpdater.latestUrl = server.url("/fora-do-ar").toString()
+        AppUpdater.autoCheck()
+        assertTrue(AppUpdater.state.value is AppUpdater.State.Error)
+
+        AppUpdater.latestUrl = server.url("/latest").toString()
+        AppUpdater.autoCheck()
+        assertTrue(AppUpdater.state.value is AppUpdater.State.Available)
+
+        // Deu certo: até o intervalo passar, voltar ao app não pergunta de novo.
+        AppUpdater.resetForTest()
+        AppUpdater.autoCheck()
+        assertEquals(AppUpdater.State.Idle, AppUpdater.state.value)
     }
 
     @Test

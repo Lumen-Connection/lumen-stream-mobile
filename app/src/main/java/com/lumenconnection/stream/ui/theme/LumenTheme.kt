@@ -37,9 +37,11 @@ data class LumenDimens(
     val row: Dp,
     val cover: Dp,
     val border: Dp,
+    /** Temas de cantos quase retos. */
+    val sharp: Boolean = false,
 ) {
-    val radius: Dp get() = 14.dp
-    val radiusSm: Dp get() = 10.dp
+    val radius: Dp get() = if (sharp) 2.dp else 14.dp
+    val radiusSm: Dp get() = if (sharp) 1.dp else 10.dp
 
     /** Mínimo recomendado para o dedo, inclusive no modo compacto. */
     val touch: Dp get() = 48.dp
@@ -81,8 +83,15 @@ object LumenText {
     private fun TextStyle.themed(): TextStyle {
         val skin = LocalScene.current?.skin ?: return this
         val font = remember(skin) { skin.titleFont() }
-        return copy(fontFamily = font, fontStyle = if (skin == Skin.BlueHour) FontStyle.Italic else fontStyle)
+        val styled = copy(fontFamily = font, fontStyle = if (skin == Skin.BlueHour) FontStyle.Italic else fontStyle)
+        // A Rajdhani é miúda para o mesmo corpo da fonte do sistema.
+        return if (skin == Skin.NightCity) styled.copy(fontSize = fontSize * 1.12f) else styled
     }
+
+    /** Textos miúdos: só mudam de fonte onde o tema troca a tipografia inteira. */
+    @Composable
+    private fun TextStyle.themedSmall(): TextStyle =
+        if (LocalScene.current?.skin in setOf(Skin.NightCity, Skin.SandPlague)) themed() else this
 
     val display: TextStyle
         @Composable get() = style(28.sp, FontWeight.ExtraBold, Lumen.colors.text, 34.sp).themed()
@@ -93,9 +102,9 @@ object LumenText {
     val body: TextStyle
         @Composable get() = style(15.sp, FontWeight.Medium, Lumen.colors.text, 20.sp).themed()
     val small: TextStyle
-        @Composable get() = style(13.sp, FontWeight.Normal, Lumen.colors.muted, 18.sp)
+        @Composable get() = style(13.sp, FontWeight.Normal, Lumen.colors.muted, 18.sp).themedSmall()
     val label: TextStyle
-        @Composable get() = style(12.sp, FontWeight.SemiBold, Lumen.colors.muted, 16.sp)
+        @Composable get() = style(12.sp, FontWeight.SemiBold, Lumen.colors.muted, 16.sp).themedSmall()
 }
 
 /**
@@ -140,7 +149,10 @@ fun LumenTheme(
 
     CompositionLocalProvider(
         LocalColors provides colors,
-        LocalDimens provides dimens(appearance.compact, appearance.highContrast),
+        // A interface do Cyberpunk é feita de cantos quase retos.
+        LocalDimens provides dimens(appearance.compact, appearance.highContrast).let {
+            if (Skin.of(palette.id) in setOf(Skin.NightCity, Skin.SandPlague)) it.copy(sharp = true) else it
+        },
         LocalMotion provides !appearance.reduceMotion,
         LocalScene provides Skin.of(palette.id)?.let { Scene(it, backdrop = !appearance.highContrast) },
     ) {

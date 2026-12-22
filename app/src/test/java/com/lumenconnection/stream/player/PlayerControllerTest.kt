@@ -99,6 +99,13 @@ class PlayerControllerTest {
         // Fone desconectado: pausa.
         app.sendBroadcast(Intent(AudioManager.ACTION_AUDIO_BECOMING_NOISY))
         waitFor("pausar ao tirar o fone") { !player.playWhenReady }
+
+        // Pausado, a barra acompanha o salto: pela tela e pela notificação do sistema.
+        waitFor("parar de vez") { !PlayerController.isPlaying.value }
+        PlayerController.seek(30_000)
+        waitFor("barra em 30 s") { PlayerController.positionMs.value == 30_000L }
+        session.seekTo(10_000)
+        waitFor("barra em 10 s") { PlayerController.positionMs.value == 10_000L }
         PlayerController.togglePlay()
 
         // A seguinte já está carregada, e o sistema vê os dois botões acesos.

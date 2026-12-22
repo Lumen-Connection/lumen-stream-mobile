@@ -35,7 +35,7 @@ object YtDlpEngine {
         destDir: File,
         options: Options,
         processId: String,
-        onProgress: (Float) -> Unit,
+        onProgress: (progress: Float, converting: Boolean) -> Unit,
     ): List<File> = withContext(Dispatchers.IO) {
         destDir.mkdirs()
         val request = YoutubeDLRequest(url).apply {
@@ -83,12 +83,18 @@ object YtDlpEngine {
             if (options.playlist) addOption("--yes-playlist") else addOption("--no-playlist")
         }
 
-        YoutubeDL.getInstance().execute(request, processId) { progress, _, _ ->
-            if (progress >= 0f) onProgress(progress / 100f)
+        YoutubeDL.getInstance().execute(request, processId) { progress, _, line ->
+            if (progress >= 0f) onProgress(progress / 100f, isConverting(line))
         }
 
         destDir.listFiles()?.sortedBy { it.name }.orEmpty()
     }
+
+    /** O download acabou e o ffmpeg do yt-dlp está juntando ou convertendo. */
+    fun isConverting(line: String): Boolean =
+        CONVERTING_STEPS.any { line.startsWith(it) }
+
+    private val CONVERTING_STEPS = listOf("[Merger]", "[ExtractAudio]", "[VideoConvertor]")
 
     data class FlatEntry(val title: String, val url: String)
 

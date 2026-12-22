@@ -128,7 +128,15 @@ Passos após extrair:
 
 ## 8. ESTADO ATUAL (atualizar sempre!)
 
-**Última atualização**: 2026-12-21
+**Última atualização**: 2026-12-22
+
+### 2.4.0 — branch `fix/barra-pausada`
+
+- **Player**: a barra acompanha o salto com a música pausada.
+- **Atualizador**: checa também ao voltar para o app, no máximo a cada 6 h; checagem que falha não conta.
+- **Notificação de download**: "Baixando", "Convertendo" e "Finalizado".
+- **Temas** Cyberpunk 2077 (fonte Rajdhani, OFL) e Pathologic 3, com desenhos próprios.
+- Coberto por testes com Robolectric. **Não testado num aparelho de verdade.**
 
 ### 2.3.0 — branch `fix/atualizador-instalacao`
 

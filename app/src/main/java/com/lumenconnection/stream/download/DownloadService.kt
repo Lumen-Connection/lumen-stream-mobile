@@ -96,13 +96,17 @@ class DownloadService : Service() {
     private suspend fun processQueue() {
         val dao = Graph.downloads.downloadDao()
         val runner = DownloadRunner(applicationContext, cancelledIds::contains, ::notifyProgress)
+        val finished = mutableListOf<String>()
         while (true) {
             val task = dao.nextQueued() ?: break
             converting = Conversion.Spec.isTask(task.format)
             if (task.id in cancelledIds) dao.setStatus(task.id, DownloadStatus.CANCELLED)
             else runner.run(task)
             cancelledIds.remove(task.id)
+            dao.byId(task.id)?.takeIf { it.status == DownloadStatus.DONE }
+                ?.let { finished += it.title ?: it.url }
         }
+        notifyFinished(finished)
     }
 
     private fun enterForeground() = synchronized(notificationLock) {
@@ -117,32 +121,58 @@ class DownloadService : Service() {
         foreground = true
     }
 
-    private fun notifyProgress(title: String, progress: Float) = synchronized(notificationLock) {
+    private fun notifyProgress(title: String, progress: Float, processing: Boolean) = synchronized(notificationLock) {
         if (foreground) {
+            // Convertendo não há percentual que valha: o do download já chegou ao fim.
+            val indeterminate = progress <= 0f || (processing && progress >= 1f)
             getSystemService(NotificationManager::class.java)
-                .notify(NOTIF_ID, buildNotification(title, progress, indeterminate = progress <= 0f))
+                .notify(NOTIF_ID, buildNotification(title, progress, indeterminate, processing))
         }
     }
 
-    private fun buildNotification(title: String, progress: Float, indeterminate: Boolean): Notification {
-        val open = PendingIntent.getActivity(
-            this, 0,
-            Intent(this, MainActivity::class.java),
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    /** Fica depois que o serviço acaba, até a pessoa tocar ou dispensar. */
+    private fun notifyFinished(titles: List<String>) {
+        if (titles.isEmpty()) return
+        val text = titles.singleOrNull()
+            ?: resources.getQuantityString(R.plurals.download_done_count, titles.size, titles.size)
+        getSystemService(NotificationManager::class.java).notify(
+            DONE_NOTIF_ID,
+            NotificationCompat.Builder(this, LumenApp.CHANNEL_DOWNLOADS)
+                .setSmallIcon(R.drawable.ic_stat_download)
+                .setContentTitle(getString(R.string.download_done_title))
+                .setContentText(text)
+                .setAutoCancel(true)
+                .setContentIntent(openApp())
+                .build(),
         )
+    }
+
+    private fun openApp(): PendingIntent = PendingIntent.getActivity(
+        this, 0,
+        Intent(this, MainActivity::class.java),
+        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+    )
+
+    private fun buildNotification(
+        title: String,
+        progress: Float,
+        indeterminate: Boolean,
+        processing: Boolean = false,
+    ): Notification {
         return NotificationCompat.Builder(this, LumenApp.CHANNEL_DOWNLOADS)
             .setSmallIcon(R.drawable.ic_stat_download)
-            .setContentTitle(getString(if (converting) R.string.convert_running else R.string.download_notification_title))
+            .setContentTitle(getString(if (converting || processing) R.string.convert_running else R.string.download_notification_title))
             .setContentText(title)
             .setProgress(100, (progress * 100).toInt(), indeterminate)
             .setOngoing(true)
             .setOnlyAlertOnce(true)
-            .setContentIntent(open)
+            .setContentIntent(openApp())
             .build()
     }
 
     companion object {
         internal const val NOTIF_ID = 1001
+        internal const val DONE_NOTIF_ID = 1003
         private const val EXTRA_CANCEL_ID = "cancel_id"
 
         private val cancelledIds: MutableSet<Long> = ConcurrentHashMap.newKeySet()
