@@ -128,7 +128,13 @@ Passos após extrair:
 
 ## 8. ESTADO ATUAL (atualizar sempre!)
 
-**Última atualização**: 2026-12-19
+**Última atualização**: 2026-12-21
+
+### 2.3.0 — branch `fix/atualizador-instalacao`
+
+- O número pula a 2.2.0 para acompanhar o desktop.
+- **Atualizador** (`update/AppUpdater.kt`): a recusa do Android vem com o que verificar (Play Protect, Bloqueador automático ou falta de espaço), também no Início; "Instalando…" sem resposta devolve o botão ao voltar para o app; depois da permissão, a atualização segue sozinha.
+- Coberto por testes com Robolectric. **Não testado num aparelho de verdade.**
 
 ### 2.1.0 — branch `feat/temas-com-cenario`
 

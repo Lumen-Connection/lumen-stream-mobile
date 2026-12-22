@@ -344,6 +344,8 @@
     <string name="update_checking">Checking…</string>
     <string name="update_downloading">Downloading version %1$s…</string>
     <string name="update_failed">Update failed: %1$s</string>
+    <string name="update_hint_blocked">Android blocked the installation. Check Play Protect and, on Samsung devices, Auto Blocker, then try again.</string>
+    <string name="update_hint_storage">Not enough free space to install the update.</string>
     <string name="update_installed_version">Installed version: %1$s</string>
     <string name="update_installing">Installing version %1$s… confirm on the system screen.</string>
     <string name="update_later">Later</string>
