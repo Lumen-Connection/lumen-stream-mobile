@@ -75,7 +75,11 @@ android {
             // O Robolectric roda os DAOs e as telas de verdade na JVM, sem emulador.
             isIncludeAndroidResources = true
             // As telas são o grosso do tempo: cada classe num processo.
-            all { it.maxParallelForks = 3 }
+            all {
+                it.maxParallelForks = 3
+                // O log do GitHub diz o que falhou, e não só a linha.
+                it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+            }
         }
     }
 }

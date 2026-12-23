@@ -15,7 +15,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isRoot
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
@@ -52,6 +52,8 @@ import org.robolectric.annotation.Config
 abstract class ScreensBase {
 
     @get:Rule(order = 0) val graph = TestGraph()
+    // A regra v2 entrega os dados na thread principal, como no app. A antiga mudava as
+    // listas pela thread do banco, no meio do desenho.
     @get:Rule(order = 1) val compose = createAndroidComposeRule<ComponentActivity>()
 
     protected val context: Context get() = ApplicationProvider.getApplicationContext()
