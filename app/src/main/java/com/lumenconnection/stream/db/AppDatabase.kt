@@ -19,6 +19,8 @@ abstract class AppDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "lumen-stream.db"
+        /** O mesmo número da anotação, que não aceita constante. */
+        const val VERSION = 2
 
         /** 2.0: um download pode nascer dentro de uma playlist da biblioteca. */
         val MIGRATION_1_2 = object : Migration(1, 2) {

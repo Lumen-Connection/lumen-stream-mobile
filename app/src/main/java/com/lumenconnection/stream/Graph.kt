@@ -1,5 +1,14 @@
 package com.lumenconnection.stream
 
+import com.lumenconnection.stream.library.Artists
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.stateIn
 import android.content.Context
 import com.lumenconnection.stream.config.SettingsRepository
 import com.lumenconnection.stream.db.AppDatabase
@@ -19,6 +28,11 @@ object Graph {
         private set
     lateinit var library: LibraryRepository
         private set
+    /** Os artistas da biblioteca, já separados. Nulo até a primeira conta. */
+    lateinit var artists: StateFlow<Artists.Index?>
+        private set
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+
     lateinit var settings: SettingsRepository
         private set
 
@@ -33,5 +47,21 @@ object Graph {
         this.downloads = downloads
         db = library
         this.library = LibraryRepository(library)
+        artists = combine(
+            library.trackDao().observeAll(),
+            library.extrasDao().observeArtistRules(),
+            library.extrasDao().observeArtistImages(),
+        ) { tracks, rules, images ->
+            Artists.index(tracks, Artists.Rules.of(rules), images.associate { it.nameKey to it.image })
+        }
+            // Contar uma reprodução mexe na tabela várias vezes seguidas.
+            .flowOn(Dispatchers.Default)
+            .stateIn(scope, SharingStarted.WhileSubscribed(5_000), null)
+    }
+
+    /** Fecha os bancos para um backup tomar o lugar deles; o app recomeça em seguida. */
+    fun close() {
+        db.close()
+        downloads.close()
     }
 }

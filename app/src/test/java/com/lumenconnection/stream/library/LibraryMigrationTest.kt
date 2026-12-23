@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.flow.first
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -52,13 +53,15 @@ class LibraryMigrationTest {
         helper.writableDatabase.close()
 
         val db = Room.databaseBuilder(context, LibraryDatabase::class.java, name)
-            .addMigrations(LibraryDatabase.MIGRATION_1_2)
+            .addMigrations(LibraryDatabase.MIGRATION_1_2, LibraryDatabase.MIGRATION_2_3)
             .allowMainThreadQueries()
             .build()
         val old = db.trackDao().byId(5)!!
         assertEquals(listOf("Antiga", "/capa.jpg", "7"), listOf(old.title, old.coverPath, old.playCount.toString()))
         assertTrue(old.liked)
         assertFalse(old.localEdit)
+        assertEquals(listOf("", "", 0, false), listOf(old.album, old.genre, old.year, old.tagsRead))
+        assertEquals(emptyList<RulePlaylistEntity>(), db.extrasDao().observeRulePlaylists().first())
         LibraryRepository(db).editTrack(5, "Nova", "Banda", "")
         assertTrue(db.trackDao().byId(5)!!.localEdit)
         db.close()

@@ -1,6 +1,7 @@
 package com.lumenconnection.stream.library
 
 import android.net.Uri
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -83,6 +84,13 @@ data class TrackEntity(
      * como estão, senão a próxima traria de volta os do computador.
      */
     val localEdit: Boolean = false,
+
+    /** Lidos do arquivo; a sincronização não os traz. */
+    @ColumnInfo(defaultValue = "") val album: String = "",
+    @ColumnInfo(defaultValue = "") val genre: String = "",
+    @ColumnInfo(defaultValue = "0") val year: Int = 0,
+    /** As etiquetas do arquivo já foram lidas? Evita reler tudo a cada abertura. */
+    @ColumnInfo(defaultValue = "0") val tagsRead: Boolean = false,
 ) {
     /**
      * Endereço tocável. Caminho puro passa por [Uri.fromFile]: o `Uri.parse`
@@ -132,6 +140,11 @@ data class PlaylistEntity(
 
     /** Se o áudio desta playlist deve ser baixado no sync (seleção por playlist). */
     val syncFiles: Boolean = false,
+
+    /** Link do Spotify ou do YouTube que esta playlist acompanha. */
+    @ColumnInfo(defaultValue = "") val sourceUrl: String = "",
+    /** O que o link já tinha na última vez, um por linha: o resto é novidade. */
+    @ColumnInfo(defaultValue = "") val sourceSeen: String = "",
 )
 
 /**
@@ -165,6 +178,28 @@ data class PlaylistTrackEntity(
     val trackId: Long,
     val position: Long,
     val addedAt: Long = 0,
+)
+
+/** Correção de artista feita pela pessoa. As chaves e o formato são os do computador. */
+@Entity(tableName = "artist_rules", primaryKeys = ["nameKey", "kind"])
+data class ArtistRuleEntity(val nameKey: String, val kind: String, val value: String) {
+    companion object {
+        const val WHOLE = "whole"
+        const val ALIAS = "alias"
+        const val HIDDEN = "hidden"
+    }
+}
+
+@Entity(tableName = "artist_images")
+data class ArtistImageEntity(@PrimaryKey val nameKey: String, val image: String)
+
+/** Playlist montada por regras; `rules` é um [RuleSet] em JSON. */
+@Entity(tableName = "rule_playlists")
+data class RulePlaylistEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val name: String,
+    val rules: String,
+    val createdAt: Long = 0,
 )
 
 /**

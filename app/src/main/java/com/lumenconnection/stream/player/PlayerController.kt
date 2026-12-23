@@ -21,6 +21,11 @@ import com.lumenconnection.stream.library.PlaybackStateEntity
 import com.lumenconnection.stream.library.RepeatMode
 import com.lumenconnection.stream.library.TrackEntity
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
@@ -135,6 +140,7 @@ object PlayerController {
         loudness = LoudnessStore(context.applicationContext)
         scope.launch { Graph.settings.sound.collect(::applySound) }
         scope.launch { restoreSession() }
+        scope.launch { followEdits() }
         startTicker()
         startAutosave()
     }
@@ -190,6 +196,54 @@ object PlayerController {
             return
         }
         playTrackAt(track, context, contextName, positionMs = 0)
+    }
+
+    /** Fila parecida com [track], só do que está na biblioteca. Se ela já toca, segue sem recomeçar. */
+    fun playRadio(track: TrackEntity, songs: List<TrackEntity>, contextName: String) {
+        // Embaralhar desfaria a ordem da rádio.
+        if (queue.shuffle) setShuffle(false)
+        if (queue.currentId != track.id) {
+            playTrackAt(track, songs.map { it.id }, contextName, positionMs = 0)
+            return
+        }
+        queue.playTrack(track.id, songs.map { it.id }, contextName)
+        _contextName.value = contextName
+        if (!exoPlayer.playWhenReady) togglePlay()
+        refreshQueues()
+        markDirty()
+    }
+
+    // --- Timer para dormir ---
+
+    /** [endsAt] nulo é "no fim da música". */
+    data class Sleep(val endsAt: Long?)
+
+    private val _sleep = MutableStateFlow<Sleep?>(null)
+    val sleep: StateFlow<Sleep?> = _sleep.asStateFlow()
+    private var sleepJob: Job? = null
+
+    fun sleepIn(minutes: Int) {
+        cancelSleep()
+        val wait = minutes * 60_000L
+        _sleep.value = Sleep(System.currentTimeMillis() + wait)
+        sleepJob = scope.launch {
+            delay(wait)
+            _sleep.value = null
+            exoPlayer.pause()
+        }
+    }
+
+    fun sleepAfterTrack() {
+        cancelSleep()
+        _sleep.value = Sleep(null)
+        exoPlayer.pauseAtEndOfMediaItems = true
+    }
+
+    fun cancelSleep() {
+        sleepJob?.cancel()
+        sleepJob = null
+        _sleep.value = null
+        if (initialized) exoPlayer.pauseAtEndOfMediaItems = false
     }
 
     /** Toca a lista toda, na ordem ou embaralhada. */
@@ -317,6 +371,28 @@ object PlayerController {
     fun consumeError() {
         _playbackError.value = null
     }
+
+    /** Uma música da fila mudou de nome ou de capa. */
+    fun refresh() {
+        if (initialized) refreshQueues()
+    }
+
+    /** Editar a música que toca muda na hora a barra, a tela e a notificação. */
+    @kotlin.OptIn(ExperimentalCoroutinesApi::class)
+    private suspend fun followEdits() = _currentTrack.map { it?.id }.distinctUntilChanged()
+        .flatMapLatest { id -> if (id == null) flowOf(null) else Graph.db.trackDao().observeById(id) }
+        .collect { fresh ->
+            if (fresh == null || fresh.id != _currentTrack.value?.id) return@collect
+            _currentTrack.value = fresh
+            val playing = exoPlayer.currentMediaItem ?: return@collect
+            val item = mediaItem(fresh) ?: return@collect
+            if (playing.mediaId != item.mediaId) return@collect
+            val (old, new) = playing.mediaMetadata to item.mediaMetadata
+            val same = old.title.toString() == new.title.toString() && old.artist.toString() == new.artist.toString() &&
+                old.artworkUri == new.artworkUri
+            // Mesmo arquivo: a troca não interrompe o som.
+            if (!same) exoPlayer.replaceMediaItem(exoPlayer.currentMediaItemIndex, item)
+        }
 
     // --- Carga ---
 
@@ -549,10 +625,26 @@ object PlayerController {
             if (playbackState == Player.STATE_READY) {
                 _durationMs.value = exoPlayer.duration.coerceAtLeast(0)
                 consecutiveErrors = 0
+                val track = _currentTrack.value
+                if (track != null && track.durationMs <= 0 && exoPlayer.duration > 0) {
+                    val ms = exoPlayer.duration
+                    scope.launch(Dispatchers.IO) { Graph.db.trackDao().fillDuration(track.id, ms) }
+                }
             }
             // A faixa acabou antes de a próxima ficar carregada (muito curta, banco
             // lento, pulo para o fim): sem isto a música para no meio da fila.
-            if (playbackState == Player.STATE_ENDED && exoPlayer.playWhenReady) next()
+            if (playbackState == Player.STATE_ENDED && exoPlayer.playWhenReady) {
+                if (_sleep.value?.endsAt == null && _sleep.value != null) {
+                    cancelSleep()
+                    exoPlayer.pause()
+                } else {
+                    next()
+                }
+            }
+        }
+
+        override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) {
+            if (reason == Player.PLAY_WHEN_READY_CHANGE_REASON_END_OF_MEDIA_ITEM) cancelSleep()
         }
 
         override fun onPlayerError(error: PlaybackException) {

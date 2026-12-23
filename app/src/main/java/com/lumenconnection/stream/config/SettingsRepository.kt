@@ -18,6 +18,13 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.boolean
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
 
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
@@ -88,6 +95,7 @@ class SettingsRepository(private val context: Context) {
         val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
         val LAST_APP_UPDATE_CHECK = longPreferencesKey("last_app_update_check")
         val SKIPPED_VERSION = stringPreferencesKey("skipped_version")
+        val SEEN_VERSION = stringPreferencesKey("seen_version")
 
         val SYNC_SERVER_ID = stringPreferencesKey("sync_server_id")
         val SYNC_SERVER_NAME = stringPreferencesKey("sync_server_name")
@@ -191,10 +199,50 @@ class SettingsRepository(private val context: Context) {
     val lastAppUpdateCheck: Flow<Long> = read { it[Keys.LAST_APP_UPDATE_CHECK] ?: 0L }
     val skippedVersion: Flow<String> = read { it[Keys.SKIPPED_VERSION].orEmpty() }
 
+    /** A última versão cujas novidades a pessoa já viu; vazio antes da 2.6. */
+    suspend fun seenVersion(): String = prefs.first()[Keys.SEEN_VERSION].orEmpty()
+    suspend fun setSeenVersion(value: String) = edit { it[Keys.SEEN_VERSION] = value }
+
     suspend fun setAutoCheckUpdates(value: Boolean) = edit { it[Keys.AUTO_CHECK_UPDATES] = value }
     suspend fun setLastAppUpdateCheck(value: Long) = edit { it[Keys.LAST_APP_UPDATE_CHECK] = value }
     suspend fun setSkippedVersion(value: String) = edit { it[Keys.SKIPPED_VERSION] = value }
     suspend fun setLastYtDlpUpdate(value: Long) = edit { it[Keys.LAST_YTDLP_UPDATE] = value }
+
+    // --- Backup ---
+
+    /** O que é deste aparelho ou é segredo: nem sai num backup, nem é trocado por um. */
+    private fun travels(name: String) = !name.startsWith("sync_") && !name.startsWith("desktop_") &&
+        !name.startsWith("last_sync") && !name.contains("update") && name !in setOf(
+            Keys.DEVICE_ID.name, Keys.CUSTOM_TREE_URI.name, Keys.SEEN_VERSION.name, Keys.SKIPPED_VERSION.name,
+        )
+
+    suspend fun export(): String = buildJsonObject {
+        prefs.first().asMap().filterKeys { travels(it.name) }.forEach { (key, value) ->
+            when (value) {
+                is Boolean -> put(key.name, value)
+                is Number -> put(key.name, value)
+                is String -> put(key.name, value)
+            }
+        }
+    }.toString()
+
+    suspend fun import(text: String) {
+        val values = runCatching { Json.parseToJsonElement(text).jsonObject }.getOrNull() ?: return
+        // Os números só existem com o tipo que o app usa: chave desconhecida fica de fora.
+        val ints = setOf(Keys.RATE_LIMIT_KBPS.name)
+        edit { p ->
+            values.filterKeys(::travels).forEach { (name, element) ->
+                val v = element as? JsonPrimitive ?: return@forEach
+                when {
+                    v.isString -> p[stringPreferencesKey(name)] = v.content
+                    v.booleanOrNull != null -> p[booleanPreferencesKey(name)] = v.boolean
+                    name in ints -> v.intOrNull?.let { p[intPreferencesKey(name)] = it }
+                }
+            }
+        }
+        // O idioma também mora fora daqui, para a tela já abrir nele.
+        LocaleOverride.persist(context, language.first())
+    }
 
     // --- Sincronização com o computador ---
 
