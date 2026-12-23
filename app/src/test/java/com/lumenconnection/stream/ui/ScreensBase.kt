@@ -3,6 +3,7 @@ package com.lumenconnection.stream.ui
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.ImageDecoder
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
@@ -83,6 +84,9 @@ abstract class ScreensBase {
                 )
             )
         }
+        // A primeira leitura de imagem inicia a parte nativa do Robolectric. Se ela começar
+        // numa capa em segundo plano que a tela cancela, o processo inteiro aborta no Linux.
+        ImageDecoder.decodeBitmap(ImageDecoder.createSource(File(dao.byId(ids.first())!!.coverPath)))
         dao.insert(
             TrackEntity(
                 title = "Ficou no computador", artist = "Vento Sul", remoteId = 50, origin = Origin.SYNC,

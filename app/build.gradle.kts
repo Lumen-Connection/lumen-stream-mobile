@@ -74,10 +74,8 @@ android {
         unitTests {
             // O Robolectric roda os DAOs e as telas de verdade na JVM, sem emulador.
             isIncludeAndroidResources = true
-            // As telas são o grosso do tempo: aqui, as classes se dividem em três processos.
-            // No GitHub fica um só: com três, um deles abortou ao carregar os gráficos nativos.
-            val forks = if (providers.environmentVariable("CI").isPresent) 1 else 3
-            all { it.maxParallelForks = forks }
+            // As telas são o grosso do tempo: cada classe num processo.
+            all { it.maxParallelForks = 3 }
         }
     }
 }
