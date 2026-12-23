@@ -2,6 +2,7 @@ package com.lumenconnection.stream.sync
 
 import com.lumenconnection.stream.extractor.NewPipeDownloaderImpl
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -18,6 +19,9 @@ class SyncUnauthorizedException : IOException("token revogado")
 
 /** Versões de protocolo incompatíveis entre celular e desktop. */
 class SyncProtocolMismatchException : IOException("protocolo incompatível")
+
+/** O que desceu, para reconhecer depois se o arquivo mudou no computador. */
+data class FileStamp(val size: Long, val mtime: Long)
 
 /**
  * Cliente HTTP do sync. Fala com o servidor do desktop (`src/sync/`), que serve
@@ -156,6 +160,41 @@ class SyncApi(private val host: String, private val port: Int, private val token
 
         if (destination.exists()) destination.delete()
         partial.renameTo(destination)
+    }
+
+    /**
+     * Baixa a faixa como ela está agora no computador, sem retomar nem comparar com
+     * o último snapshot: ela pode ter sido editada lá depois dele. Cancelar para no
+     * meio, sem deixar resto.
+     */
+    suspend fun downloadCurrent(trackId: Long, destination: File): FileStamp = withContext(Dispatchers.IO) {
+        destination.parentFile?.mkdirs()
+        // Nome próprio: o `.part` é da sincronização, que o retoma.
+        val partial = File(destination.absolutePath + ".tap")
+        try {
+            val request = Request.Builder().url(url("/v1/tracks/$trackId/file")).withToken().build()
+            val mtime = client.newCall(request).execute().use { response ->
+                checkStatus(response)
+                // Conexão cortada antes do Content-Length vira IOException no OkHttp.
+                val source = response.body.byteStream()
+                partial.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        ensureActive()
+                        val read = source.read(buffer)
+                        if (read < 0) break
+                        output.write(buffer, 0, read)
+                    }
+                }
+                response.header("X-Lumen-Mtime")?.toLongOrNull() ?: 0L
+            }
+            val stamp = FileStamp(partial.length(), mtime)
+            if (destination.exists()) destination.delete()
+            if (!partial.renameTo(destination)) throw IOException("could not store ${destination.name}")
+            stamp
+        } finally {
+            partial.delete()
+        }
     }
 
     /** Bytes da capa, ou nulo quando a playlist usa gradiente (404 é o normal). */

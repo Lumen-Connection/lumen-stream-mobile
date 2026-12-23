@@ -18,6 +18,7 @@ import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -30,6 +31,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,6 +43,13 @@ import com.lumenconnection.stream.player.PlayerController
 import com.lumenconnection.stream.ui.theme.Lumen
 import com.lumenconnection.stream.ui.theme.LumenText
 import kotlinx.coroutines.flow.map
+
+/**
+ * A lista que segue tocando: o que já está no celular e a tocada, que pode estar vindo
+ * do computador. As outras de lá não descem sozinhas.
+ */
+internal fun playableWith(track: TrackEntity, list: List<TrackEntity>): List<Long> =
+    list.filter { !it.isRemoteOnly || it.id == track.id }.map { it.id }
 
 /**
  * Linha de faixa ligada ao player e ao menu. Tocar define a lista visível como
@@ -61,6 +70,7 @@ fun TrackRow(
     val c = Lumen.colors
     val current by PlayerController.currentTrack.collectAsStateWithLifecycle()
     val isCurrent = current?.id == track.id
+    val fetching by PlayerController.fetching.collectAsStateWithLifecycle()
     var menuOpen by remember { mutableStateOf(false) }
     val picking = selection?.active == true
     val picked = picking && track.id in selection.ids
@@ -78,7 +88,7 @@ fun TrackRow(
                     if (picking) {
                         selection.toggle(track.id)
                     } else {
-                        val playable = context.filterNot { it.isRemoteOnly }.map { it.id }
+                        val playable = playableWith(track, context)
                         PlayerController.playTrack(track, playable, contextName)
                     }
                  },
@@ -118,7 +128,14 @@ fun TrackRow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                if (track.isRemoteOnly) {
+                if (fetching == track.id) {
+                    val label = stringResource(R.string.track_fetching)
+                    CircularProgressIndicator(
+                        Modifier.size(14.dp).semantics { contentDescription = label },
+                        color = c.accentText,
+                        strokeWidth = 2.dp,
+                    )
+                } else if (track.isRemoteOnly) {
                     Icon(
                         Icons.Rounded.CloudDownload,
                         stringResource(R.string.track_on_pc_only),

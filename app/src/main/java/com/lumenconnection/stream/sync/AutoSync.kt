@@ -3,6 +3,7 @@ package com.lumenconnection.stream.sync
 import android.content.Context
 import android.util.Log
 import com.lumenconnection.stream.Graph
+import com.lumenconnection.stream.config.PairedServer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
@@ -32,26 +33,28 @@ object AutoSync {
         val since = System.currentTimeMillis() - settings.lastSyncAt.first()
         if (since < MIN_INTERVAL_MS) return
 
+        if (locate(server) != null) SyncService.start(context)
+    }
+
+    /** Acha o computador pareado, corrigindo o endereço guardado. Nulo se ele não responde. */
+    suspend fun locate(server: PairedServer): PairedServer? {
         val reachable = withContext(Dispatchers.IO) {
             runCatching { SyncApi(server.host, server.port, server.token).ping() }
                 .map { it.serverId == server.serverId }
                 .getOrDefault(false)
         }
 
-        if (reachable) {
-            SyncService.start(context)
-            return
-        }
+        if (reachable) return server
 
         // O endereço guardado não responde: talvez o PC tenha trocado de IP.
         val rediscovered = withContext(Dispatchers.IO) {
             runCatching { DiscoveryClient.discover(timeoutMs = 1500) }
                 .getOrDefault(emptyList())
                 .firstOrNull { it.serverId == server.serverId }
-        } ?: return
+        } ?: return null
 
         Log.i(TAG, "PC reencontrado em ${rediscovered.host}:${rediscovered.port}")
-        settings.updateServerAddress(rediscovered.host, rediscovered.port)
-        SyncService.start(context)
+        Graph.settings.updateServerAddress(rediscovered.host, rediscovered.port)
+        return server.copy(host = rediscovered.host, port = rediscovered.port)
     }
 }

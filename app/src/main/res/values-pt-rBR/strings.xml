@@ -102,7 +102,10 @@
     <string name="song_cover_failed">Não consegui abrir essa imagem.</string>
     <string name="song_edit_note">A mudança fica no Volumen deste celular. O arquivo e o computador não mudam.</string>
     <string name="song_edit">Editar música</string>
-    <string name="song_only_on_pc">“%1$s” ainda não veio do computador. Sincronize o áudio dela primeiro.</string>
+    <string name="song_only_on_pc">“%1$s” está só no computador. Pareie este celular com ele para tocar.</string>
+    <string name="song_pc_unreachable">“%1$s” está só no computador, e ele não respondeu. Confira se o Volumen está aberto lá e se os dois estão na mesma rede.</string>
+    <string name="song_pc_not_sent">Não consegui trazer “%1$s” do computador. Tente de novo.</string>
+    <string name="track_fetching">Vindo do computador</string>
     <string name="song_play_error">Não foi possível tocar “%1$s”</string>
     <string name="song_title_hint">Título da música</string>
     <string name="sort_artist">Artista</string>
@@ -292,7 +295,7 @@
     <string name="sync_host_hint">Ou digite o endereço, como 192.168.0.10</string>
     <string name="sync_in_progress">Sincronizando…</string>
     <string name="sync_last_at">Última sincronização: %1$s</string>
-    <string name="sync_metadata_note">Playlists e curtidas vêm sempre. O áudio, só do que você escolher.</string>
+    <string name="sync_metadata_note">Playlists e curtidas vêm sempre. O áudio vem do que você escolher aqui, ou quando você toca numa música.</string>
     <string name="sync_need_address">Escolha um computador ou digite o endereço dele.</string>
     <string name="sync_never">Nunca sincronizado</string>
     <string name="sync_no_servers">Nenhum computador encontrado. Confira se a sincronização está ligada nele ou digite o endereço.</string>

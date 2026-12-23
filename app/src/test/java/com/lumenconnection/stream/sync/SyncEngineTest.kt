@@ -37,6 +37,7 @@ class SyncEngineTest {
     private val seen = mutableListOf<RecordedRequest>()
     private var library = snapshot()
     private var libraryCode = 200
+    private var fileMtime = "1"
 
     private fun snapshot(mtime: Long = 1, tracks: String? = null) = """{"serverId":"pc","proto":1,"generatedAt":1,
         "playlists":[{"id":10,"name":"Rock","hasCoverImage":true,"sortMode":"title"}],
@@ -52,10 +53,11 @@ class SyncEngineTest {
                 synchronized(seen) { seen += request }
                 val path = request.url.encodedPath
                 return when {
+                    path == "/v1/ping" -> MockResponse(body = """{"serverId":"pc","proto":1}""")
                     path == "/v1/library" -> MockResponse(code = libraryCode, body = library)
                     path == "/v1/push" -> MockResponse(body = """{"createdPlaylists":[],"skipped":[]}""")
                     path == "/v1/tracks/1/file" ->
-                        MockResponse.Builder().body(Buffer().write(audio)).build()
+                        MockResponse.Builder().addHeader("X-Lumen-Mtime", fileMtime).body(Buffer().write(audio)).build()
                     path == "/v1/playlists/10/cover" ->
                         MockResponse.Builder().body(Buffer().write(png())).build()
                     else -> MockResponse(code = 404)
@@ -127,6 +129,41 @@ class SyncEngineTest {
         assertEquals(listOf("Meu nome", "Eu", mine.path), listOf(after.title, after.artist, after.coverPath))
         assertTrue(mine.exists())
         assertTrue("/v1/tracks/1/file" in paths())
+    }
+
+    private fun fetch(remoteId: Long) = runBlocking {
+        SyncEngine.fetch(graph.context, Graph.db.trackDao().byRemoteId(remoteId)!!.id)
+    }
+
+    @Test
+    fun `tocar numa faixa so do computador traz so ela, e a sincronizacao a mantem`() = runBlocking {
+        Graph.settings.setSyncAllPlaylists(false)
+        sync()
+        assertTrue(Graph.db.trackDao().byRemoteId(1)!!.isRemoteOnly)
+        // Editada no computador depois da última sincronização.
+        fileMtime = "2"
+        val ready = fetch(1) as SyncEngine.Fetch.Ready
+        val file = File(ready.track.filePath!!)
+        assertTrue(file.readBytes().contentEquals(audio))
+        assertEquals(listOf(file.name), file.parentFile!!.list()!!.filter { "[1]" in it })
+
+        library = snapshot(mtime = 2)
+        sync()
+        assertEquals(file.path, Graph.db.trackDao().byRemoteId(1)!!.filePath)
+        seen.clear()
+        assertTrue(fetch(1) is SyncEngine.Fetch.Ready)
+        assertTrue("já está aqui", seen.isEmpty())
+    }
+
+    @Test
+    fun `o motivo de a faixa nao vir`() = runBlocking {
+        Graph.settings.setSyncAllPlaylists(false)
+        sync()
+        assertEquals(SyncEngine.Fetch.Failed, fetch(2))
+        server.close()
+        assertEquals(SyncEngine.Fetch.Unreachable, fetch(1))
+        Graph.settings.clearPairedServer()
+        assertEquals(SyncEngine.Fetch.Unpaired, fetch(1))
     }
 
     @Test
