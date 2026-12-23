@@ -20,6 +20,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
@@ -56,6 +58,70 @@ object SyncEngine {
     private val running = AtomicBoolean(false)
 
     /**
+     * Um de cada vez a mexer nos arquivos das faixas: a sincronização, que solta entre
+     * uma faixa e outra, e o toque numa que só está no computador, que entra aí.
+     */
+    private val files = Mutex()
+
+    sealed interface Fetch {
+        /** O áudio está aqui. */
+        data class Ready(val track: TrackEntity) : Fetch
+        /** Não há computador pareado de onde trazer. */
+        data object Unpaired : Fetch
+        data object Unreachable : Fetch
+        /** O computador respondeu, mas a faixa não veio. */
+        data object Failed : Fetch
+    }
+
+    /** Traz do computador o áudio de uma faixa só, para tocar agora. */
+    suspend fun fetch(context: Context, trackId: Long): Fetch = withContext(Dispatchers.IO) {
+        val dao = Graph.db.trackDao()
+        val asked = dao.byId(trackId) ?: return@withContext Fetch.Failed
+        if (!asked.isRemoteOnly) return@withContext Fetch.Ready(asked)
+        val remoteId = asked.remoteId ?: return@withContext Fetch.Unpaired
+        val paired = Graph.settings.pairedServer.first() ?: return@withContext Fetch.Unpaired
+        val server = AutoSync.locate(paired) ?: return@withContext Fetch.Unreachable
+        try {
+            files.withLock {
+                // A sincronização pode tê-la trazido, ou apagado, durante a espera.
+                val track = dao.byId(trackId) ?: return@withContext Fetch.Failed
+                if (track.isRemoteOnly) {
+                    val destination = destinationOf(context, track, remoteId)
+                    val stamp = SyncApi(server.host, server.port, server.token).downloadCurrent(remoteId, destination)
+                    dao.setFileStamp(trackId, stamp.size, stamp.mtime)
+                    adopt(context, track, destination)
+                }
+            }
+            dao.byId(trackId)?.let { Fetch.Ready(it) } ?: Fetch.Failed
+        } catch (e: SyncUnauthorizedException) {
+            Graph.settings.clearPairedServer()
+            Fetch.Unpaired
+        } catch (e: java.io.IOException) {
+            Log.w(TAG, "${asked.title} não desceu", e)
+            Fetch.Failed
+        }
+    }
+
+    private suspend fun destinationOf(context: Context, track: TrackEntity, remoteId: Long): File {
+        val playlistId = Graph.db.playlistTrackDao().playlistsOf(track.id).firstOrNull()
+        val dirName = playlistId?.let { Graph.db.playlistDao().byId(it)?.dirName }
+        return File(
+            AudioStorage.playlistDir(context, dirName),
+            // O id evita que duas faixas homônimas disputem o mesmo arquivo.
+            safeFileName("${track.artist} - ${track.title}") + " [$remoteId].audio",
+        )
+    }
+
+    private suspend fun adopt(context: Context, track: TrackEntity, file: File) {
+        val dao = Graph.db.trackDao()
+        dao.markDownloaded(track.id, file.absolutePath)
+        // O computador embute a capa no arquivo; é dele que ela sai.
+        if (!track.localEdit) AudioTags.read(context, Uri.fromFile(file)).picture
+            ?.let { CoverStore.save(context, it) }
+            ?.let { dao.setCover(track.id, it) }
+    }
+
+    /**
      * Roda uma sincronização inteira; o desfecho fica em [state]. Devolve falso só
      * quando já havia outra em curso, que continua dona do serviço.
      */
@@ -78,7 +144,7 @@ object SyncEngine {
 
             _state.value = State.Pulling
             val snapshot = api.library()
-            applySnapshot(context, snapshot)
+            files.withLock { applySnapshot(context, snapshot) }
 
             // Guarda onde o desktop parou, para oferecer "continuar de onde
             // parou no PC". Só o estado desce — o celular nunca manda o seu.
@@ -368,30 +434,19 @@ object SyncEngine {
                 _state.value = State.Downloading(index, pending.size)
                 val remoteId = track.remoteId ?: return@forEachIndexed
 
-                val playlistId = linkDao.playlistsOf(track.id).firstOrNull()
-                val dirName = playlistId?.let { playlistDao.byId(it)?.dirName }
-                val destination = File(
-                    AudioStorage.playlistDir(context, dirName),
-                    // O id evita que duas faixas homônimas disputem o mesmo arquivo.
-                    safeFileName("${track.artist} - ${track.title}") + " [$remoteId].audio",
-                )
-
-                trackDao.setDownloadState(track.id, DownloadState.DOWNLOADING)
-                val ok = runCatching {
-                    api.downloadTrack(remoteId, destination, track.fileSize)
-                }.getOrElse {
-                    Log.w(TAG, "falha ao baixar ${track.title}", it)
-                    false
-                }
-
-                if (ok) {
-                    trackDao.markDownloaded(track.id, destination.absolutePath)
-                    // O computador embute a capa no arquivo; é dele que ela sai.
-                    if (!track.localEdit) AudioTags.read(context, Uri.fromFile(destination)).picture
-                        ?.let { CoverStore.save(context, it) }
-                        ?.let { trackDao.setCover(track.id, it) }
-                } else {
-                    trackDao.setDownloadState(track.id, DownloadState.FAILED)
+                files.withLock {
+                    // Tocada enquanto esperava a vez: já desceu.
+                    if (trackDao.byId(track.id)?.isRemoteOnly != true) return@forEachIndexed
+                    val destination = destinationOf(context, track, remoteId)
+                    trackDao.setDownloadState(track.id, DownloadState.DOWNLOADING)
+                    val ok = runCatching {
+                        api.downloadTrack(remoteId, destination, track.fileSize)
+                    }.getOrElse {
+                        Log.w(TAG, "falha ao baixar ${track.title}", it)
+                        false
+                    }
+                    if (ok) adopt(context, track, destination)
+                    else trackDao.setDownloadState(track.id, DownloadState.FAILED)
                 }
             }
 

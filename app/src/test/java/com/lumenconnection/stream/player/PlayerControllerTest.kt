@@ -7,8 +7,15 @@ import android.os.Looper
 import androidx.media3.common.Player
 import com.lumenconnection.stream.Graph
 import com.lumenconnection.stream.TestGraph
+import com.lumenconnection.stream.config.PairedServer
+import com.lumenconnection.stream.library.Origin
 import com.lumenconnection.stream.library.TrackEntity
 import kotlinx.coroutines.runBlocking
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
+import okio.Buffer
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
@@ -132,12 +139,55 @@ class PlayerControllerTest {
         pressPrevious()
         waitFor("voltar para a segunda") { PlayerController.currentTrack.value?.title == "dois" }
 
-        // Faixa que só existe no computador avisa e não derruba a que toca.
+        // Faixa que só existe no computador, sem um pareado: avisa e não derruba a que toca.
         PlayerController.playTrack(track("longe", null), emptyList(), "")
-        assertEquals("longe", PlayerController.playbackError.value?.title)
-        assertTrue(PlayerController.playbackError.value!!.onlyOnComputer)
+        waitFor("avisar que está só no computador") { PlayerController.playbackError.value != null }
+        assertEquals(
+            PlayerController.PlaybackProblem("longe", PlayerController.Why.UNPAIRED),
+            PlayerController.playbackError.value,
+        )
         assertEquals("dois", PlayerController.currentTrack.value?.title)
         assertFalse(player.mediaItemCount == 0)
+
+        // Com o computador pareado, a faixa vem e toca, no lugar dela na lista.
+        val pc = MockWebServer()
+        val bytes = wav("pc.wav").readBytes()
+        pc.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest) = when (request.url.encodedPath) {
+                "/v1/ping" -> MockResponse(body = """{"serverId":"pc","proto":1}""")
+                "/v1/tracks/7/file" -> MockResponse.Builder().body(Buffer().write(bytes)).build()
+                else -> MockResponse(code = 404)
+            }
+        }
+        pc.start()
+        try {
+            val far = runBlocking {
+                Graph.settings.savePairedServer(PairedServer("pc", "PC", pc.hostName, pc.port, "t"))
+                val dao = Graph.db.trackDao()
+                dao.byId(dao.insert(TrackEntity(title = "do pc", remoteId = 7, origin = Origin.SYNC)))!!
+            }
+            PlayerController.playTrack(far, listOf(tracks[0].id, far.id, tracks[2].id), "PC")
+            assertEquals(far.id, PlayerController.fetching.value)
+            waitFor("tocar a que veio do computador") { PlayerController.currentTrack.value?.title == "do pc" }
+            assertEquals(null, PlayerController.fetching.value)
+            PlayerController.next()
+            waitFor("seguir a lista depois dela") { PlayerController.currentTrack.value?.title == "tres" }
+
+            // Escolher outra música enquanto uma vem: a que vinha não toma o lugar.
+            val other = runBlocking {
+                val dao = Graph.db.trackDao()
+                dao.byId(dao.insert(TrackEntity(title = "desistida", remoteId = 8, origin = Origin.SYNC)))!!
+            }
+            PlayerController.consumeError()
+            PlayerController.playTrack(other, listOf(other.id), "PC")
+            PlayerController.playTrack(tracks[0], listOf(tracks[0].id), "Teste")
+            assertEquals(null, PlayerController.fetching.value)
+            waitFor("tocar a escolhida") { PlayerController.currentTrack.value?.title == "um #1" }
+            assertEquals(null, PlayerController.playbackError.value)
+        } finally {
+            pc.close()
+            runBlocking { Graph.settings.clearPairedServer() }
+        }
     }
 
     private companion object {

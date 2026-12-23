@@ -164,7 +164,12 @@ fun AppNav(sharedUrl: String?, onSharedUrlConsumed: () -> Unit) {
     LaunchedEffect(failed) {
         failed?.let {
             PlayerController.consumeError()
-            val text = if (it.onlyOnComputer) R.string.song_only_on_pc else R.string.song_play_error
+            val text = when (it.why) {
+                PlayerController.Why.BROKEN -> R.string.song_play_error
+                PlayerController.Why.UNPAIRED -> R.string.song_only_on_pc
+                PlayerController.Why.UNREACHABLE -> R.string.song_pc_unreachable
+                PlayerController.Why.NOT_SENT -> R.string.song_pc_not_sent
+            }
             snackbar.showSnackbar(resources.getString(text, it.title))
         }
     }

@@ -149,6 +149,10 @@ interface TrackDao {
 
     @Query("UPDATE tracks SET filePath = :path, downloadState = 'DONE' WHERE id = :id")
     suspend fun markDownloaded(id: Long, path: String)
+
+    /** O arquivo que está aqui, como o computador o descreveu ao mandá-lo. */
+    @Query("UPDATE tracks SET fileSize = :size, fileMtime = :mtime, missing = 0 WHERE id = :id")
+    suspend fun setFileStamp(id: Long, size: Long, mtime: Long)
 }
 
 @Dao

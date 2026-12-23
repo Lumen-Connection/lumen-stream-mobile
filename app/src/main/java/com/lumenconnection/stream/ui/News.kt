@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Bedtime
+import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.FilterAlt
 import androidx.compose.material.icons.rounded.Person
@@ -76,6 +77,21 @@ object News {
 
     /** Da mais nova para a mais antiga. */
     val releases = listOf(
+        Release(
+            "2.6.1",
+            main = listOf(
+                Item(
+                    Icons.Rounded.CloudDownload,
+                    Text("Toque e ouça o que está no computador", "Tap to play what's on your computer"),
+                    Text(
+                        "Tocar numa música que só está no computador agora a baixa e toca. Ela fica no celular para ouvir depois.",
+                        "Tapping a song that is only on your computer now downloads and plays it. It stays on the phone for later.",
+                    ),
+                    Routes.LIBRARY,
+                ),
+            ),
+            more = emptyList(),
+        ),
         Release(
             "2.6.0",
             main = listOf(
@@ -166,7 +182,9 @@ object News {
     }
 
     fun open() {
-        _shown.value = releases.take(1)
+        // Uma correção sozinha diria pouco: vem junto a versão que ela corrige.
+        val line = parts(releases.first().version).take(2)
+        _shown.value = releases.filter { parts(it.version).take(2) == line }
     }
 
     fun close() {
@@ -223,7 +241,7 @@ internal fun NewsCard(shown: List<News.Release>, open: (String) -> Unit, modifie
                 release.main.forEach { item -> NewsRow(item, pt) { News.close(); open(it) } }
                 if (all) release.more.forEach { Text("•  ${it.of(pt)}", style = LumenText.small) }
             }
-            if (!all) LumenButton(stringResource(R.string.news_all), { all = true }, kind = ButtonKind.Soft)
+            if (!all && shown.any { it.more.isNotEmpty() }) LumenButton(stringResource(R.string.news_all), { all = true }, kind = ButtonKind.Soft)
         }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             LumenButton(

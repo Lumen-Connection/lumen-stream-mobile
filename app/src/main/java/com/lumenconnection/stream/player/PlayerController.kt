@@ -19,6 +19,7 @@ import com.lumenconnection.stream.Graph
 import com.lumenconnection.stream.library.PlaybackStateEntity
 import com.lumenconnection.stream.library.RepeatMode
 import com.lumenconnection.stream.library.TrackEntity
+import com.lumenconnection.stream.sync.SyncEngine
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -50,7 +51,18 @@ import kotlinx.coroutines.withContext
 object PlayerController {
 
     /** Por que a faixa não tocou, para a tela dizer o que fazer. */
-    data class PlaybackProblem(val title: String, val onlyOnComputer: Boolean)
+    data class PlaybackProblem(val title: String, val why: Why)
+
+    enum class Why {
+        /** O arquivo sumiu ou não abre. */
+        BROKEN,
+        /** Só está no computador, e não há um pareado. */
+        UNPAIRED,
+        /** Só está no computador, que não respondeu. */
+        UNREACHABLE,
+        /** O computador respondeu, mas a faixa não veio. */
+        NOT_SENT,
+    }
 
     /** Voltar antes disso troca de faixa; depois, reinicia a atual (regra do desktop). */
     private const val PREV_RESTART_THRESHOLD_MS = 3_000L
@@ -108,6 +120,11 @@ object PlayerController {
     /** Faixa cujo arquivo sumiu — a UI mostra um aviso, como o toast do desktop. */
     private val _playbackError = MutableStateFlow<PlaybackProblem?>(null)
     val playbackError: StateFlow<PlaybackProblem?> = _playbackError.asStateFlow()
+
+    /** Faixa que está vindo do computador para tocar assim que chegar. */
+    private val _fetching = MutableStateFlow<Long?>(null)
+    val fetching: StateFlow<Long?> = _fetching.asStateFlow()
+    private var fetchJob: Job? = null
 
     private val soundProcessor = SoundProcessor()
     private var sound = SoundSettings()
@@ -260,11 +277,12 @@ object PlayerController {
      * parou no PC", que recebe do sync a posição em que o desktop estava.
      */
     fun playTrackAt(track: TrackEntity, context: List<Long>, contextName: String, positionMs: Long) {
-        // Sem áudio aqui, avisa e deixa o que está tocando em paz.
+        // Sem áudio aqui, vai buscar; até chegar, deixa o que está tocando em paz.
         if (track.isRemoteOnly) {
-            _playbackError.value = PlaybackProblem(track.title, onlyOnComputer = true)
+            fetchThen(track) { playTrackAt(it, context, contextName, positionMs) }
             return
         }
+        cancelFetch()
         queue.playTrack(track.id, context, contextName)
         _contextName.value = contextName
         markDirty()
@@ -337,11 +355,13 @@ object PlayerController {
     // --- Fila ---
 
     fun jumpTo(track: TrackEntity) {
+        cancelFetch()
         queue.jumpTo(track.id)
         loadAndPlay(track)
     }
 
     fun jumpToQueued(index: Int) {
+        cancelFetch()
         queue.jumpToQueued(index)?.let { loadById(it) }
     }
 
@@ -405,6 +425,31 @@ object PlayerController {
 
     // --- Carga ---
 
+    /** Traz a faixa do computador e segue com [play]. Escolher outra música desiste desta. */
+    private fun fetchThen(track: TrackEntity, play: (TrackEntity) -> Unit) {
+        if (_fetching.value == track.id) return
+        cancelFetch()
+        val context = appContext ?: return
+        _fetching.value = track.id
+        fetchJob = scope.launch {
+            val result = SyncEngine.fetch(context, track.id)
+            _fetching.value = null
+            val why = when (result) {
+                is SyncEngine.Fetch.Ready -> return@launch play(result.track)
+                SyncEngine.Fetch.Unpaired -> Why.UNPAIRED
+                SyncEngine.Fetch.Unreachable -> Why.UNREACHABLE
+                SyncEngine.Fetch.Failed -> Why.NOT_SENT
+            }
+            _playbackError.value = PlaybackProblem(track.title, why)
+        }
+    }
+
+    private fun cancelFetch() {
+        fetchJob?.cancel()
+        fetchJob = null
+        _fetching.value = null
+    }
+
     private fun loadById(id: Long) = scope.launch {
         val track = withContext(Dispatchers.IO) { Graph.db.trackDao().byId(id) } ?: return@launch
         loadAndPlay(track)
@@ -413,9 +458,10 @@ object PlayerController {
     private fun loadAndPlay(track: TrackEntity, seekToMs: Long = 0, autoPlay: Boolean = true) {
         val item = mediaItem(track)
         if (item == null) {
-            // Faixa sincronizada cujo áudio ainda não desceu. Não é "perdida":
-            // marcá-la assim impediria o próximo sync de baixá-la.
-            _playbackError.value = PlaybackProblem(track.title, onlyOnComputer = true)
+            // Faixa sincronizada cujo áudio não está aqui. Não é "perdida": marcá-la
+            // assim impediria o próximo sync de baixá-la. Ao reabrir o app nada toca
+            // sozinho, então também não há o que buscar.
+            if (autoPlay) fetchThen(track) { loadAndPlay(it, seekToMs) }
             return
         }
 
@@ -658,7 +704,7 @@ object PlayerController {
 
         override fun onPlayerError(error: PlaybackException) {
             val track = _currentTrack.value ?: return
-            _playbackError.value = PlaybackProblem(track.title, onlyOnComputer = false)
+            _playbackError.value = PlaybackProblem(track.title, Why.BROKEN)
             if (error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND) {
                 scope.launch(Dispatchers.IO) { Graph.db.trackDao().setMissing(track.id, true) }
             }

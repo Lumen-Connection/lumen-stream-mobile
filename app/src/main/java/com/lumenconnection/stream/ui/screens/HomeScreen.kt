@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Settings
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -39,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -60,6 +62,7 @@ import com.lumenconnection.stream.ui.Routes
 import com.lumenconnection.stream.ui.SectionTitle
 import com.lumenconnection.stream.ui.TrackCover
 import com.lumenconnection.stream.ui.TrackMenu
+import com.lumenconnection.stream.ui.playableWith
 import com.lumenconnection.stream.ui.UpdateBanner
 import com.lumenconnection.stream.ui.formatDuration
 import com.lumenconnection.stream.ui.theme.Lumen
@@ -202,6 +205,7 @@ private fun Shortcut(label: String, onClick: () -> Unit, modifier: Modifier, cov
 
 @Composable
 private fun Shelf(title: String, tracks: List<TrackEntity>) {
+    val fetching by PlayerController.fetching.collectAsStateWithLifecycle()
     val margin = Lumen.dimens.margin
     Column {
         SectionTitle(title, Modifier.padding(horizontal = margin))
@@ -216,12 +220,18 @@ private fun Shelf(title: String, tracks: List<TrackEntity>) {
                         .width(132.dp)
                         .clip(RoundedCornerShape(Lumen.dimens.radiusSm))
                         .combinedClickable(onLongClick = { menu = true }) {
-                            val playable = tracks.filterNot { it.isRemoteOnly }.map { it.id }
-                            PlayerController.playTrack(track, playable, title)
+                            PlayerController.playTrack(track, playableWith(track, tracks), title)
                         },
                 ) {
                     Box {
                         TrackCover(track, Modifier.size(132.dp), radius = Lumen.dimens.radiusSm)
+                        if (fetching == track.id) {
+                            val label = stringResource(R.string.track_fetching)
+                            CircularProgressIndicator(
+                                Modifier.align(Alignment.Center).semantics { contentDescription = label },
+                                color = Color.White,
+                            )
+                        }
                         // Editar a música e a capa sem sair do Início.
                         Box(Modifier.align(Alignment.TopEnd)) {
                             IconAction(

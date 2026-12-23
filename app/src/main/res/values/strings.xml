@@ -103,7 +103,10 @@
     <string name="song_cover_failed">Couldn\'t open that image.</string>
     <string name="song_edit_note">Changes stay in Volumen on this phone. The file and the computer don\'t change.</string>
     <string name="song_edit">Edit song</string>
-    <string name="song_only_on_pc">“%1$s” has not come from the computer yet. Sync its audio first.</string>
+    <string name="song_only_on_pc">“%1$s” is only on the computer. Pair this phone with it to play.</string>
+    <string name="song_pc_unreachable">“%1$s” is only on the computer, and it didn\'t answer. Check that Volumen is open there and both are on the same network.</string>
+    <string name="song_pc_not_sent">Couldn\'t bring “%1$s” from the computer. Try again.</string>
+    <string name="track_fetching">Coming from the computer</string>
     <string name="song_play_error">Could not play “%1$s”</string>
     <string name="song_title_hint">Song title</string>
     <string name="sort_artist">Artist</string>
@@ -295,7 +298,7 @@
     <string name="sync_host_hint">Or type the address, like 192.168.0.10</string>
     <string name="sync_in_progress">Syncing…</string>
     <string name="sync_last_at">Last sync: %1$s</string>
-    <string name="sync_metadata_note">Playlists and likes always come. Audio only for what you pick.</string>
+    <string name="sync_metadata_note">Playlists and likes always come. Audio comes for what you pick here, or when you tap a song.</string>
     <string name="sync_need_address">Pick a computer or type its address.</string>
     <string name="sync_never">Never synced</string>
     <string name="sync_no_servers">No computer found. Check that syncing is on there, or type the address.</string>
