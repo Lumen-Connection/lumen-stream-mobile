@@ -25,11 +25,15 @@ object FriendlyError {
         val low = raw.lowercase()
 
         val known: Int? = when {
-            low.contains("private video") || low.contains("sign in to confirm") ->
-                R.string.err_private
+            // "Sign in to confirm you're not a bot": o vídeo é público, quem desconfiou foi o YouTube.
+            low.contains("not a bot") -> R.string.err_bot
+
+            low.contains("private video") -> R.string.err_private
 
             low.contains("confirm your age") || low.contains("age-restricted") ||
                 low.contains("age restricted") -> R.string.err_age
+
+            low.contains("sign in to confirm") -> R.string.err_private
 
             low.contains("video unavailable") || low.contains("this video is not available") ->
                 R.string.err_unavailable

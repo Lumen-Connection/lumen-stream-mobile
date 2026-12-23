@@ -161,6 +161,7 @@
     <string name="err_format">Format/resolution not available for this video.</string>
     <string name="err_generic">Download failed: %1$s</string>
     <string name="err_network">Connection failed. Check your internet.</string>
+    <string name="err_bot">YouTube asked to confirm you are not a robot. Wait a while and try again, or use another network.</string>
     <string name="err_private">Private video, or one that requires signing in.</string>
     <string name="err_spotify">Spotify link: the audio is looked up on YouTube — check the queue.</string>
     <string name="err_unavailable">Video unavailable.</string>

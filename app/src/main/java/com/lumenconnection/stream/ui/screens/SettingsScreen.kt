@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -70,6 +71,8 @@ fun SettingsPage(title: String, onBack: () -> Unit, content: @Composable ColumnS
         Column(
             Modifier
                 .weight(1f)
+                // Com o teclado aberto, ainda dá para rolar até o botão do fim.
+                .imePadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = Lumen.dimens.margin)
                 .padding(bottom = 24.dp),

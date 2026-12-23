@@ -12,10 +12,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,6 +31,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Home
@@ -37,6 +40,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Snackbar
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -46,6 +50,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -55,7 +60,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -191,6 +198,7 @@ fun AppNav(sharedUrl: String?, onSharedUrlConsumed: () -> Unit) {
                 Row(Modifier.fillMaxSize()) {
                     if (rail && chrome) SideRail(nav, active)
                     Column(Modifier.weight(1f)) {
+                        var bars by remember { mutableIntStateOf(0) }
                         val sides = if (rail && chrome) WindowInsetsSides.Top + WindowInsetsSides.End
                         else WindowInsetsSides.Top + WindowInsetsSides.Horizontal
                         Box(
@@ -199,16 +207,20 @@ fun AppNav(sharedUrl: String?, onSharedUrlConsumed: () -> Unit) {
                                 .then(
                                     if (chrome) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(sides))
                                     else Modifier
-                                ),
+                                )
+                                // As barras já afastam a tela do teclado: só falta o resto.
+                                .consumeWindowInsets(PaddingValues(bottom = with(LocalDensity.current) { bars.toDp() })),
                         ) {
                             Screens(nav, sharedUrl, onSharedUrlConsumed)
                         }
-                        if (chrome) {
-                            MiniPlayer(
-                                onExpand = { expanded = true },
-                                modifier = if (rail) Modifier.navigationBarsPadding() else Modifier,
-                            )
-                            if (!rail) BottomBar(nav, active)
+                        Column(Modifier.onSizeChanged { bars = it.height }) {
+                            if (chrome) {
+                                MiniPlayer(
+                                    onExpand = { expanded = true },
+                                    modifier = if (rail) Modifier.navigationBarsPadding() else Modifier,
+                                )
+                                if (!rail) BottomBar(nav, active)
+                            }
                         }
                     }
                 }
@@ -227,7 +239,15 @@ fun AppNav(sharedUrl: String?, onSharedUrlConsumed: () -> Unit) {
                 snackbar,
                 Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
                     .padding(bottom = if (chrome && !expanded) 136.dp else 16.dp),
-            )
+            ) {
+                Snackbar(
+                    it,
+                    shape = RoundedCornerShape(Lumen.dimens.radius),
+                    containerColor = Lumen.colors.hover,
+                    contentColor = Lumen.colors.text,
+                    actionColor = Lumen.colors.accent,
+                )
+            }
             NewsDialog(open)
         }
     }

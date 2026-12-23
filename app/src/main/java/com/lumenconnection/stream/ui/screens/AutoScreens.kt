@@ -30,7 +30,7 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FilterAlt
 import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.NewReleases
+import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -108,7 +108,7 @@ private val Smart.hint: Int
 private val Smart.icon: ImageVector
     get() = when (this) {
         Smart.MostPlayed -> Icons.AutoMirrored.Rounded.TrendingUp
-        Smart.Recent -> Icons.Rounded.NewReleases
+        Smart.Recent -> Icons.Rounded.Schedule
         Smart.Forgotten -> Icons.Rounded.Favorite
         Smart.Unheard -> Icons.Rounded.MusicNote
     }

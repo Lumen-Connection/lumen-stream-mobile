@@ -160,6 +160,7 @@
     <string name="err_format">Formato/resolução indisponível para este vídeo.</string>
     <string name="err_generic">Falha no download: %1$s</string>
     <string name="err_network">Falha de conexão. Verifique sua internet.</string>
+    <string name="err_bot">O YouTube pediu para confirmar que não é um robô. Espere um pouco e tente de novo, ou use outra rede.</string>
     <string name="err_private">Vídeo privado ou que exige login.</string>
     <string name="err_spotify">Link do Spotify: o áudio é buscado no YouTube — acompanhe pela fila.</string>
     <string name="err_unavailable">Vídeo indisponível.</string>
