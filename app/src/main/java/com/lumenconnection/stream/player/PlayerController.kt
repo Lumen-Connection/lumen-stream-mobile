@@ -1,17 +1,16 @@
 package com.lumenconnection.stream.player
 
 import android.content.Context
-import androidx.media3.common.util.UnstableApi
-import androidx.annotation.OptIn
-import kotlinx.coroutines.Job
 import android.content.Intent
 import android.net.Uri
+import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaMetadata
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultRenderersFactory
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
@@ -20,21 +19,23 @@ import com.lumenconnection.stream.Graph
 import com.lumenconnection.stream.library.PlaybackStateEntity
 import com.lumenconnection.stream.library.RepeatMode
 import com.lumenconnection.stream.library.TrackEntity
+import java.io.File
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
 
 /**
  * Ponte entre a [PlayerQueue] (semântica portada do desktop), o ExoPlayer e o
@@ -372,6 +373,14 @@ object PlayerController {
         _playbackError.value = null
     }
 
+    /** Um backup vai tomar o lugar dos dados: para o som e não grava mais nada. */
+    fun freeze(on: Boolean) {
+        frozen = on
+        if (on && initialized) exoPlayer.pause()
+    }
+
+    private var frozen = false
+
     /** Uma música da fila mudou de nome ou de capa. */
     fun refresh() {
         if (initialized) refreshQueues()
@@ -546,7 +555,7 @@ object PlayerController {
 
     /** Salva o estado; chamado no autosave, em eventos e ao destruir o serviço. */
     fun persistState() {
-        if (!initialized) return
+        if (!initialized || frozen) return
         val trackId = queue.currentId
         val position = runCatching { exoPlayer.currentPosition }.getOrDefault(0L)
         val volume = runCatching { exoPlayer.volume }.getOrDefault(1f)

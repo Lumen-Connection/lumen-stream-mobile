@@ -15,11 +15,14 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
+import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PlaylistRemove
+import androidx.compose.material.icons.rounded.Radio
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
@@ -39,6 +42,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.lumenconnection.stream.Graph
@@ -47,17 +51,26 @@ import com.lumenconnection.stream.library.TrackEntity
 import com.lumenconnection.stream.player.PlayerController
 import com.lumenconnection.stream.ui.theme.Lumen
 import com.lumenconnection.stream.ui.theme.LumenText
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 private enum class TrackDialog { None, Playlists, Edit, Delete }
 
 /** Tudo que se faz com uma faixa, com os diálogos que cada ação abre. */
 @Composable
-fun TrackMenu(track: TrackEntity, expanded: Boolean, inPlaylistId: Long? = null, onDismiss: () -> Unit) {
+fun TrackMenu(
+    track: TrackEntity,
+    expanded: Boolean,
+    inPlaylistId: Long? = null,
+    /** Numa lista onde se pode marcar várias. */
+    onSelect: (() -> Unit)? = null,
+    onDismiss: () -> Unit,
+) {
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val library = Graph.library
     var dialog by remember { mutableStateOf(TrackDialog.None) }
+    val open = LocalOpen.current
 
     fun act(block: () -> Unit) {
         onDismiss()
@@ -65,8 +78,13 @@ fun TrackMenu(track: TrackEntity, expanded: Boolean, inPlaylistId: Long? = null,
     }
 
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
+        // Aqui dentro só existe com o menu aberto: uma lista longa não calcula à toa.
+        val artists by Graph.artists.collectAsStateWithLifecycle()
         MenuItem(Icons.AutoMirrored.Rounded.QueueMusic, R.string.queue_add_to) {
             act { PlayerController.enqueue(track) }
+        }
+        if (!track.isRemoteOnly) {
+            MenuItem(Icons.Rounded.Radio, R.string.radio_start) { act { scope.launch { startRadio(context.resources, track) } } }
         }
         MenuItem(
             if (track.liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
@@ -80,12 +98,16 @@ fun TrackMenu(track: TrackEntity, expanded: Boolean, inPlaylistId: Long? = null,
                 act { scope.launch { library.removeTrackFromPlaylist(inPlaylistId, track.id) } }
             }
         }
+        artists?.of(track.id).orEmpty().forEach { name ->
+            MenuItem(Icons.Rounded.Person, stringResource(R.string.artist_go, name)) { act { open(Routes.artist(name)) } }
+        }
         // Só endereços content:// podem ser entregues a outro app.
         val shareable = track.filePath?.takeIf { it.startsWith("content://") }
         if (shareable != null) {
             MenuItem(Icons.Rounded.Share, R.string.action_share) { act { shareFile(context, shareable, "audio/*") } }
         }
         MenuItem(Icons.Rounded.Edit, R.string.song_edit) { act { dialog = TrackDialog.Edit } }
+        if (onSelect != null) MenuItem(Icons.Rounded.CheckCircle, R.string.select_start) { act(onSelect) }
         MenuItem(Icons.Rounded.Delete, R.string.song_delete, danger = true) {
             act { dialog = TrackDialog.Delete }
         }
@@ -93,7 +115,7 @@ fun TrackMenu(track: TrackEntity, expanded: Boolean, inPlaylistId: Long? = null,
 
     when (dialog) {
         TrackDialog.None -> Unit
-        TrackDialog.Playlists -> PlaylistPicker(track) { dialog = TrackDialog.None }
+        TrackDialog.Playlists -> PlaylistPicker(listOf(track)) { dialog = TrackDialog.None }
         TrackDialog.Edit -> EditTrackDialog(track) { dialog = TrackDialog.None }
         TrackDialog.Delete -> ConfirmDialog(
             title = stringResource(R.string.song_delete_confirm, track.title),
@@ -123,31 +145,43 @@ fun viewFile(context: Context, uri: String, mime: String) {
 }
 
 @Composable
-fun MenuItem(icon: ImageVector, label: Int, danger: Boolean = false, onClick: () -> Unit) {
+fun MenuItem(icon: ImageVector, label: Int, danger: Boolean = false, onClick: () -> Unit) =
+    MenuItem(icon, stringResource(label), danger, onClick)
+
+@Composable
+fun MenuItem(icon: ImageVector, label: String, danger: Boolean = false, onClick: () -> Unit) {
     val c = Lumen.colors
     DropdownMenuItem(
         leadingIcon = { Icon(icon, null, tint = if (danger) c.danger else c.muted) },
         text = {
-            Text(stringResource(label), style = LumenText.body.copy(color = if (danger) c.danger else c.text))
+            Text(
+                label,
+                style = LumenText.body.copy(color = if (danger) c.danger else c.text),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         },
         onClick = onClick,
     )
 }
 
-/** Marca e desmarca a faixa em várias playlists de uma vez, sem fechar. */
+/** Marca e desmarca as faixas em várias playlists de uma vez, sem fechar. */
 @Composable
-fun PlaylistPicker(track: TrackEntity, onDismiss: () -> Unit) {
+fun PlaylistPicker(tracks: List<TrackEntity>, onDismiss: () -> Unit) {
     val scope = rememberCoroutineScope()
     val library = Graph.library
     val playlists by remember { Graph.db.playlistDao().observeAllByName() }
         .collectAsStateWithLifecycle(emptyList())
     var members by remember { mutableStateOf(emptySet<Long>()) }
     var creating by remember { mutableStateOf(false) }
-    LaunchedEffect(track.id) { members = library.playlistsOf(track.id) }
+    // Marcada é a playlist que tem todas.
+    suspend fun shared() = tracks.map { library.playlistsOf(it.id) }.reduceOrNull { a, b -> a intersect b }.orEmpty()
+    LaunchedEffect(tracks) { members = shared() }
 
     if (creating) {
         PlaylistDialog(onDismiss = onDismiss) { name, c1, c2, image ->
-            library.addTrackToPlaylist(library.createPlaylist(name, c1, c2, image), track.id)
+            val id = library.createPlaylist(name, c1, c2, image)
+            tracks.forEach { library.addTrackToPlaylist(id, it.id) }
         }
         return
     }
@@ -168,9 +202,11 @@ fun PlaylistPicker(track: TrackEntity, onDismiss: () -> Unit) {
                 val member = playlist.id in members
                 CheckRow(playlist.name, member) {
                     scope.launch {
-                        if (member) library.removeTrackFromPlaylist(playlist.id, track.id)
-                        else library.addTrackToPlaylist(playlist.id, track.id)
-                        members = library.playlistsOf(track.id)
+                        tracks.forEach {
+                            if (member) library.removeTrackFromPlaylist(playlist.id, it.id)
+                            else library.addTrackToPlaylist(playlist.id, it.id)
+                        }
+                        members = shared()
                     }
                 }
             }

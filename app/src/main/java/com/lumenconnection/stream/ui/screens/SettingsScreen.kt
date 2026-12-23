@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -46,6 +47,7 @@ import com.lumenconnection.stream.R
 import com.lumenconnection.stream.config.Engine
 import com.lumenconnection.stream.config.LanguageMode
 import com.lumenconnection.stream.extractor.YtDlpEngine
+import com.lumenconnection.stream.ui.BackupCard
 import com.lumenconnection.stream.ui.ButtonKind
 import com.lumenconnection.stream.ui.Choice
 import com.lumenconnection.stream.ui.LumenButton
@@ -109,6 +111,7 @@ fun SettingsScreen(onBack: () -> Unit, open: (String) -> Unit) {
         StorageCard()
         LimitsCard()
 
+        BackupCard()
         UpdateSettingsCard { scope.launch { settings.setAutoCheckUpdates(it) } }
         LinkCard(Icons.AutoMirrored.Rounded.HelpOutline, R.string.help_title, stringResource(R.string.help_subtitle)) {
             open(Routes.HELP)

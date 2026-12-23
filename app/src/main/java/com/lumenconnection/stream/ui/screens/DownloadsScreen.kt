@@ -1,6 +1,5 @@
 package com.lumenconnection.stream.ui.screens
 
-import com.lumenconnection.stream.ui.ScreenHeading
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
@@ -12,9 +11,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -51,7 +50,6 @@ import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -67,6 +65,7 @@ import com.lumenconnection.stream.db.DownloadTask
 import com.lumenconnection.stream.download.DownloadService
 import com.lumenconnection.stream.download.friendlyErrorText
 import com.lumenconnection.stream.extractor.DownloadFormat
+import com.lumenconnection.stream.importer.FollowedLink
 import com.lumenconnection.stream.importer.PlaylistImporter
 import com.lumenconnection.stream.ui.ButtonKind
 import com.lumenconnection.stream.ui.CheckRow
@@ -79,11 +78,13 @@ import com.lumenconnection.stream.ui.LumenDialog
 import com.lumenconnection.stream.ui.LumenTextField
 import com.lumenconnection.stream.ui.ProgressLine
 import com.lumenconnection.stream.ui.Routes
+import com.lumenconnection.stream.ui.ScreenHeading
 import com.lumenconnection.stream.ui.SectionTitle
+import com.lumenconnection.stream.ui.downloadInto
 import com.lumenconnection.stream.ui.theme.Lumen
 import com.lumenconnection.stream.ui.theme.LumenText
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 
 private val FORMATS = listOf(
@@ -400,16 +401,9 @@ private fun ImportDialog(url: String, onDismiss: () -> Unit, onImported: (Long) 
             scope.launch {
                 val library = Graph.library
                 val id = library.createPlaylist(library.freeName(name.trim()))
-                // Playlist é de música: um formato de vídeo escolhido antes não vale aqui.
-                val format = DownloadFormat.entries
-                    .firstOrNull { it.name == Graph.settings.lastFormat.first() && it.isAudio }
-                    ?: DownloadFormat.AUDIO_BEST
-                DownloadService.enqueue(
-                    context,
-                    list.filter { it.approved }.map {
-                        DownloadTask(url = it.target, title = it.label, format = format.name, playlistId = id)
-                    },
-                )
+                // Guarda o link: depois dá para buscar só o que entrou nele.
+                Graph.db.playlistDao().setSource(id, url, FollowedLink.seen(list))
+                downloadInto(context, id, list.filter { it.approved })
                 onImported(id)
             }
         },

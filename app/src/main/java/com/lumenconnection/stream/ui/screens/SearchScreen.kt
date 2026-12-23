@@ -1,19 +1,21 @@
 package com.lumenconnection.stream.ui.screens
 
-import com.lumenconnection.stream.ui.ScreenHeading
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.VideoLibrary
@@ -27,19 +29,23 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil3.compose.AsyncImage
 import com.lumenconnection.stream.Graph
 import com.lumenconnection.stream.R
+import com.lumenconnection.stream.db.MediaItem
 import com.lumenconnection.stream.ui.EmptyState
 import com.lumenconnection.stream.ui.LumenTextField
 import com.lumenconnection.stream.ui.PlaylistCover
 import com.lumenconnection.stream.ui.Routes
+import com.lumenconnection.stream.ui.ScreenHeading
 import com.lumenconnection.stream.ui.SectionTitle
 import com.lumenconnection.stream.ui.TrackRow
 import com.lumenconnection.stream.ui.theme.Lumen
@@ -65,9 +71,12 @@ fun SearchScreen(open: (String) -> Unit) {
             all.filter { !it.isAudio && !it.isImage && needle in TextUtils.normalized("${it.title} ${it.uploader.orEmpty()} ${it.tags}") }
         }
     }.collectAsStateWithLifecycle(emptyList())
+    val index by Graph.artists.collectAsStateWithLifecycle()
+    val artists = remember(needle, index) { if (needle.isEmpty()) emptyList() else index?.search(needle).orEmpty().take(8) }
     val tiles by rememberTiles()
     val margin = Lumen.dimens.margin
 
+    val artistsTitle = stringResource(R.string.library_artists)
     val playlistsTitle = stringResource(R.string.library_playlists)
     val songsTitle = stringResource(R.string.library_songs)
     val videosTitle = stringResource(R.string.files_videos)
@@ -84,9 +93,18 @@ fun SearchScreen(open: (String) -> Unit) {
         )
         when {
             needle.isEmpty() -> EmptyState(Icons.Rounded.Search, stringResource(R.string.search_empty_prompt))
-            tracks.isEmpty() && playlists.isEmpty() && videos.isEmpty() ->
+            tracks.isEmpty() && playlists.isEmpty() && videos.isEmpty() && artists.isEmpty() ->
                 EmptyState(Icons.Rounded.Search, stringResource(R.string.search_no_results, query.trim()))
             else -> LazyColumn(contentPadding = PaddingValues(horizontal = 8.dp)) {
+                if (artists.isNotEmpty()) {
+                    item { SectionTitle(artistsTitle, Modifier.padding(horizontal = 8.dp)) }
+                    items(artists, key = { "a${it.key}" }) { artist ->
+                        val count = pluralStringResource(R.plurals.track_count, artist.all.size, artist.all.size)
+                        ResultRow(artist.name, count, { open(Routes.artist(artist.name)) }) {
+                            ArtistPhoto(artist, Modifier.size(Lumen.dimens.cover))
+                        }
+                    }
+                }
                 if (playlists.isNotEmpty()) {
                     item { SectionTitle(playlistsTitle, Modifier.padding(horizontal = 8.dp)) }
                     items(playlists, key = { "p${it.id}" }) { playlist ->
@@ -103,7 +121,7 @@ fun SearchScreen(open: (String) -> Unit) {
                     item { SectionTitle(videosTitle, Modifier.padding(horizontal = 8.dp)) }
                     items(videos, key = { "v${it.id}" }) { video ->
                         ResultRow(video.title, video.uploader, { open(Routes.video(video.id)) }) {
-                            ResultIcon(Icons.Rounded.VideoLibrary)
+                            VideoCover(video)
                         }
                     }
                 }
@@ -113,8 +131,18 @@ fun SearchScreen(open: (String) -> Unit) {
 }
 
 @Composable
-private fun ResultIcon(icon: ImageVector) =
-    Icon(icon, null, tint = Lumen.colors.accentText, modifier = Modifier.size(Lumen.dimens.cover).padding(8.dp))
+private fun VideoCover(video: MediaItem) = Box(
+    Modifier.size(Lumen.dimens.cover).clip(RoundedCornerShape(8.dp)).background(Lumen.colors.hover),
+    contentAlignment = Alignment.Center,
+) {
+    Icon(Icons.Rounded.VideoLibrary, null, tint = Lumen.colors.accentText)
+    AsyncImage(
+        video.thumbnailUrl ?: video.contentUri,
+        contentDescription = null,
+        contentScale = ContentScale.Crop,
+        modifier = Modifier.fillMaxSize(),
+    )
+}
 
 @Composable
 private fun ResultRow(title: String, subtitle: String?, onClick: () -> Unit, leading: @Composable () -> Unit) = Row(

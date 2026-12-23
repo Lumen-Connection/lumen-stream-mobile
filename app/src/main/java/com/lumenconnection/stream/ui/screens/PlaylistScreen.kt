@@ -48,13 +48,15 @@ import com.lumenconnection.stream.ui.EmptyState
 import com.lumenconnection.stream.ui.IconAction
 import com.lumenconnection.stream.ui.LumenTextField
 import com.lumenconnection.stream.ui.PlaylistCover
+import com.lumenconnection.stream.ui.Selection
+import com.lumenconnection.stream.ui.SelectionBar
 import com.lumenconnection.stream.ui.SubpageHeader
 import com.lumenconnection.stream.ui.TrackRow
 import com.lumenconnection.stream.ui.theme.Lumen
 import com.lumenconnection.stream.ui.theme.LumenText
 import com.lumenconnection.stream.util.TextUtils
-import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import kotlinx.coroutines.launch
 
 private val SortMode.label: Int
     get() = when (this) {
@@ -89,6 +91,7 @@ fun PlaylistScreen(id: Long, onBack: () -> Unit) {
     var filtering by remember { mutableStateOf(false) }
     var sorting by remember { mutableStateOf(false) }
     var menu by remember { mutableStateOf(false) }
+    val selection = remember(id) { Selection() }
 
     val current = playlist ?: return
     val all = loaded.orEmpty()
@@ -97,7 +100,7 @@ fun PlaylistScreen(id: Long, onBack: () -> Unit) {
         if (needle.isEmpty()) all else all.filter { needle in it.searchKey }
     }
     // Reordenar uma lista filtrada ou ordenada por título não teria destino definido.
-    val reorderable = sort == SortMode.CUSTOM && filter.isBlank()
+    val reorderable = sort == SortMode.CUSTOM && filter.isBlank() && !selection.active
 
     val rowPx = with(LocalDensity.current) { Lumen.dimens.row.toPx() }
     val haptics = LocalHapticFeedback.current
@@ -113,116 +116,120 @@ fun PlaylistScreen(id: Long, onBack: () -> Unit) {
         if (from >= 0 && to != from) scope.launch { Graph.library.moveTrack(id, trackId, to) }
     }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 16.dp)) {
-        item {
-            SubpageHeader("", onBack) {
-                IconAction(Icons.Rounded.Search, stringResource(R.string.search_in_playlist)) {
-                    filtering = !filtering
-                    filter = ""
-                }
-                Box {
-                    IconAction(
-                        Icons.AutoMirrored.Rounded.Sort,
-                        stringResource(R.string.sort_by, stringResource(sort.label)),
-                    ) { sorting = true }
-                    SortMenu(sorting, SortMode.entries, sort, { it.label }, { sorting = false }) {
-                        scope.launch { dao.setSortMode(id, it) }
-                    }
-                }
-                Box {
-                    IconAction(Icons.Rounded.MoreVert, stringResource(R.string.action_more)) { menu = true }
-                    PlaylistMenu(current, menu, onDismiss = { menu = false }, onDeleted = onBack)
-                }
-            }
-        }
-        item {
-            Row(
-                Modifier.padding(horizontal = Lumen.dimens.margin, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                PlaylistCover(current, tiles[id].orEmpty(), Modifier.size(124.dp), radius = Lumen.dimens.radius)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(current.name, style = LumenText.title, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                    val minutes = (all.sumOf { it.durationMs } / 60_000).toInt()
-                    if (minutes > 0) {
-                        Text(pluralStringResource(R.plurals.minutes, minutes, minutes), style = LumenText.small)
-                    }
-                }
-            }
-        }
-        if (filtering) {
+    Column(Modifier.fillMaxSize()) {
+        SelectionBar(selection, tracks)
+        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(bottom = 16.dp)) {
             item {
-                LumenTextField(
-                    filter,
-                    { filter = it },
-                    stringResource(R.string.search_in_playlist),
-                    modifier = Modifier.padding(horizontal = Lumen.dimens.margin, vertical = 6.dp),
-                    icon = Icons.Rounded.Search,
-                )
+                SubpageHeader("", onBack) {
+                    IconAction(Icons.Rounded.Search, stringResource(R.string.search_in_playlist)) {
+                        filtering = !filtering
+                        filter = ""
+                    }
+                    Box {
+                        IconAction(
+                            Icons.AutoMirrored.Rounded.Sort,
+                            stringResource(R.string.sort_by, stringResource(sort.label)),
+                        ) { sorting = true }
+                        SortMenu(sorting, SortMode.entries, sort, { it.label }, { sorting = false }) {
+                            scope.launch { dao.setSortMode(id, it) }
+                        }
+                    }
+                    Box {
+                        IconAction(Icons.Rounded.MoreVert, stringResource(R.string.action_more)) { menu = true }
+                        PlaylistMenu(current, menu, onDismiss = { menu = false }, onDeleted = onBack)
+                    }
+                }
             }
-        }
-        when {
-            loaded == null -> Unit
-            all.isEmpty() -> item {
-                EmptyState(
-                    Icons.AutoMirrored.Rounded.QueueMusic,
-                    stringResource(R.string.playlist_empty),
-                    stringResource(R.string.playlist_empty_hint),
-                )
+            item {
+                Row(
+                    Modifier.padding(horizontal = Lumen.dimens.margin, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    PlaylistCover(current, tiles[id].orEmpty(), Modifier.size(124.dp), radius = Lumen.dimens.radius)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(current.name, style = LumenText.title, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        val minutes = (all.sumOf { it.durationMs } / 60_000).toInt()
+                        if (minutes > 0) {
+                            Text(pluralStringResource(R.plurals.minutes, minutes, minutes), style = LumenText.small)
+                        }
+                    }
+                }
             }
-            tracks.isEmpty() -> item {
-                EmptyState(Icons.Rounded.Search, stringResource(R.string.search_no_results, filter))
-            }
-            else -> {
-                item { Box(Modifier.padding(horizontal = 8.dp)) { PlayAllRow(tracks, current.name) } }
-                itemsIndexed(tracks, key = { _, t -> t.id }) { _, track ->
-                    val held = dragging == track.id
-                    TrackRow(
-                        track,
-                        tracks,
-                        current.name,
-                        inPlaylistId = id,
-                        longPressMenu = !reorderable,
-                        modifier = Modifier
-                            .animateItem()
-                            .padding(horizontal = 8.dp)
-                            .zIndex(if (held) 1f else 0f)
-                            .graphicsLayer {
-                                if (held) {
-                                    translationY = offset
-                                    alpha = 0.9f
-                                }
-                            }
-                            .then(
-                                if (!reorderable) Modifier else Modifier
-                                    // Arrastar não existe para quem usa leitor de tela.
-                                    .semantics {
-                                        customActions = listOf(
-                                            CustomAccessibilityAction(moveUp) { move(track.id, -1); true },
-                                            CustomAccessibilityAction(moveDown) { move(track.id, 1); true },
-                                        )
-                                    }
-                                    .pointerInput(track.id) {
-                                        detectDragGesturesAfterLongPress(
-                                            onDragStart = {
-                                                dragging = track.id
-                                                offset = 0f
-                                                haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            },
-                                            onDrag = { change, amount ->
-                                                change.consume()
-                                                offset += amount.y
-                                            },
-                                            onDragEnd = {
-                                                move(track.id, (offset / rowPx).roundToInt())
-                                                dragging = null
-                                            },
-                                            onDragCancel = { dragging = null },
-                                        )
-                                    }
-                            ),
+            if (filtering) {
+                item {
+                    LumenTextField(
+                        filter,
+                        { filter = it },
+                        stringResource(R.string.search_in_playlist),
+                        modifier = Modifier.padding(horizontal = Lumen.dimens.margin, vertical = 6.dp),
+                        icon = Icons.Rounded.Search,
                     )
+                }
+            }
+            when {
+                loaded == null -> Unit
+                all.isEmpty() -> item {
+                    EmptyState(
+                        Icons.AutoMirrored.Rounded.QueueMusic,
+                        stringResource(R.string.playlist_empty),
+                        stringResource(R.string.playlist_empty_hint),
+                    )
+                }
+                tracks.isEmpty() -> item {
+                    EmptyState(Icons.Rounded.Search, stringResource(R.string.search_no_results, filter))
+                }
+                else -> {
+                    item { Box(Modifier.padding(horizontal = 8.dp)) { PlayAllRow(tracks, current.name) } }
+                    itemsIndexed(tracks, key = { _, t -> t.id }) { _, track ->
+                        val held = dragging == track.id
+                        TrackRow(
+                            track,
+                            tracks,
+                            current.name,
+                            inPlaylistId = id,
+                            longPressMenu = !reorderable,
+                            selection = selection,
+                            modifier = Modifier
+                                .animateItem()
+                                .padding(horizontal = 8.dp)
+                                .zIndex(if (held) 1f else 0f)
+                                .graphicsLayer {
+                                    if (held) {
+                                        translationY = offset
+                                        alpha = 0.9f
+                                    }
+                                }
+                                .then(
+                                    if (!reorderable) Modifier else Modifier
+                                        // Arrastar não existe para quem usa leitor de tela.
+                                        .semantics {
+                                            customActions = listOf(
+                                                CustomAccessibilityAction(moveUp) { move(track.id, -1); true },
+                                                CustomAccessibilityAction(moveDown) { move(track.id, 1); true },
+                                            )
+                                        }
+                                        .pointerInput(track.id) {
+                                            detectDragGesturesAfterLongPress(
+                                                onDragStart = {
+                                                    dragging = track.id
+                                                    offset = 0f
+                                                    haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                },
+                                                onDrag = { change, amount ->
+                                                    change.consume()
+                                                    offset += amount.y
+                                                },
+                                                onDragEnd = {
+                                                    move(track.id, (offset / rowPx).roundToInt())
+                                                    dragging = null
+                                                },
+                                                onDragCancel = { dragging = null },
+                                            )
+                                        }
+                                ),
+                        )
+                    }
                 }
             }
         }

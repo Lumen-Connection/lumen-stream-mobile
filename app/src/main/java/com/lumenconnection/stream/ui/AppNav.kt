@@ -1,6 +1,5 @@
 package com.lumenconnection.stream.ui
 
-import com.lumenconnection.stream.ui.theme.skinBackdrop
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -38,10 +37,13 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,9 +55,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -69,8 +73,11 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.lumenconnection.stream.Graph
 import com.lumenconnection.stream.R
+import com.lumenconnection.stream.library.Smart
 import com.lumenconnection.stream.player.PlayerController
 import com.lumenconnection.stream.ui.screens.AppearanceScreen
+import com.lumenconnection.stream.ui.screens.ArtistScreen
+import com.lumenconnection.stream.ui.screens.AutoScreen
 import com.lumenconnection.stream.ui.screens.ConverterScreen
 import com.lumenconnection.stream.ui.screens.DownloadsScreen
 import com.lumenconnection.stream.ui.screens.HelpScreen
@@ -78,6 +85,9 @@ import com.lumenconnection.stream.ui.screens.HomeScreen
 import com.lumenconnection.stream.ui.screens.LibraryScreen
 import com.lumenconnection.stream.ui.screens.LikedScreen
 import com.lumenconnection.stream.ui.screens.PlaylistScreen
+import com.lumenconnection.stream.ui.screens.RepairScreen
+import com.lumenconnection.stream.ui.screens.RuleEditorScreen
+import com.lumenconnection.stream.ui.screens.RulePlaylistScreen
 import com.lumenconnection.stream.ui.screens.SearchScreen
 import com.lumenconnection.stream.ui.screens.SettingsScreen
 import com.lumenconnection.stream.ui.screens.SoundScreen
@@ -85,6 +95,10 @@ import com.lumenconnection.stream.ui.screens.SyncScreen
 import com.lumenconnection.stream.ui.screens.VideoScreen
 import com.lumenconnection.stream.ui.theme.Lumen
 import com.lumenconnection.stream.ui.theme.LumenText
+import com.lumenconnection.stream.ui.theme.skinBackdrop
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 
 object Routes {
     const val HOME = "home"
@@ -96,12 +110,21 @@ object Routes {
     const val SOUND = "settings/sound"
     const val SYNC = "sync"
     const val HELP = "help"
+    const val REPAIR = "repair"
+    const val ARTIST = "artist/{name}"
+    const val AUTO = "auto/{name}"
+    const val RULES = "rules/{id}"
+    const val EDIT_RULES = "rules/{id}/edit"
     const val LIKED = "liked"
     const val PLAYLIST = "playlist/{id}"
     const val VIDEO = "video/{id}"
     const val CONVERT = "convert?uri={uri}"
 
     fun playlist(id: Long) = "playlist/$id"
+    fun artist(name: String) = "artist/${Uri.encode(name)}"
+    fun auto(list: Smart) = "auto/${list.name}"
+    fun rules(id: Long) = "rules/$id"
+    fun editRules(id: Long) = "rules/$id/edit"
     fun video(id: Long) = "video/$id"
     fun convert(uri: String? = null) = if (uri == null) "convert" else "convert?uri=${Uri.encode(uri)}"
 }
@@ -139,51 +162,73 @@ fun AppNav(sharedUrl: String?, onSharedUrlConsumed: () -> Unit) {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Lumen.colors.bg).skinBackdrop()) {
-        // O vídeo ocupa a tela toda, sem barra nem player de música.
-        val chrome = route != Routes.VIDEO
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val rail = maxWidth >= 600.dp
-            Row(Modifier.fillMaxSize()) {
-                if (rail && chrome) SideRail(nav, active)
-                Column(Modifier.weight(1f)) {
-                    val sides = if (rail && chrome) WindowInsetsSides.Top + WindowInsetsSides.End
-                    else WindowInsetsSides.Top + WindowInsetsSides.Horizontal
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .then(
-                                if (chrome) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(sides))
-                                else Modifier
-                            ),
-                    ) {
-                        Screens(nav, sharedUrl, onSharedUrlConsumed)
-                        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter))
-                    }
-                    if (chrome) {
-                        MiniPlayer(
-                            onExpand = { expanded = true },
-                            modifier = if (rail) Modifier.navigationBarsPadding() else Modifier,
-                        )
-                        if (!rail) BottomBar(nav, active)
+    val context = LocalContext.current
+    LaunchedEffect(Unit) { News.atStart(context) }
+    LaunchedEffect(Unit) {
+        // Um aviso novo toma o lugar do que está na tela.
+        Notices.current.filterNotNull().collectLatest { notice ->
+            val undo = notice.undo
+            val answer = snackbar.showSnackbar(
+                notice.text,
+                actionLabel = if (undo != null) resources.getString(R.string.action_undo) else null,
+                duration = if (undo != null) SnackbarDuration.Long else SnackbarDuration.Short,
+            )
+            Notices.done(notice)
+            if (answer == SnackbarResult.ActionPerformed) undo?.invoke()
+        }
+    }
+    val open: (String) -> Unit = {
+        expanded = false
+        nav.open(it)
+    }
+
+    CompositionLocalProvider(LocalOpen provides open) {
+        Box(Modifier.fillMaxSize().background(Lumen.colors.bg).skinBackdrop()) {
+            // O vídeo ocupa a tela toda, sem barra nem player de música.
+            val chrome = route != Routes.VIDEO
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val rail = maxWidth >= 600.dp
+                Row(Modifier.fillMaxSize()) {
+                    if (rail && chrome) SideRail(nav, active)
+                    Column(Modifier.weight(1f)) {
+                        val sides = if (rail && chrome) WindowInsetsSides.Top + WindowInsetsSides.End
+                        else WindowInsetsSides.Top + WindowInsetsSides.Horizontal
+                        Box(
+                            Modifier
+                                .weight(1f)
+                                .then(
+                                    if (chrome) Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(sides))
+                                    else Modifier
+                                ),
+                        ) {
+                            Screens(nav, sharedUrl, onSharedUrlConsumed)
+                        }
+                        if (chrome) {
+                            MiniPlayer(
+                                onExpand = { expanded = true },
+                                modifier = if (rail) Modifier.navigationBarsPadding() else Modifier,
+                            )
+                            if (!rail) BottomBar(nav, active)
+                        }
                     }
                 }
             }
-        }
 
-        val duration = if (Lumen.motion) 280 else 0
-        AnimatedVisibility(
-            visible = expanded && chrome,
-            enter = slideInVertically(tween(duration)) { it } + fadeIn(tween(duration)),
-            exit = slideOutVertically(tween(duration)) { it } + fadeOut(tween(duration)),
-        ) {
-            NowPlaying(
-                onClose = { expanded = false },
-                onSound = {
-                    expanded = false
-                    nav.open(Routes.SOUND)
-                },
+            val duration = if (Lumen.motion) 280 else 0
+            AnimatedVisibility(
+                visible = expanded && chrome,
+                enter = slideInVertically(tween(duration)) { it } + fadeIn(tween(duration)),
+                exit = slideOutVertically(tween(duration)) { it } + fadeOut(tween(duration)),
+            ) {
+                NowPlaying(onClose = { expanded = false }, onSound = { open(Routes.SOUND) })
+            }
+            // Por cima do player também: dá para editar e desfazer dali.
+            SnackbarHost(
+                snackbar,
+                Modifier.align(Alignment.BottomCenter).navigationBarsPadding()
+                    .padding(bottom = if (chrome && !expanded) 136.dp else 16.dp),
             )
+            NewsDialog(open)
         }
     }
 }
@@ -210,6 +255,19 @@ private fun Screens(nav: NavHostController, sharedUrl: String?, onSharedUrlConsu
         composable(Routes.SYNC) { SyncScreen(back) }
         composable(Routes.LIKED) { LikedScreen(back) }
         composable(Routes.HELP) { HelpScreen(back) }
+        composable(Routes.REPAIR) { RepairScreen(back) }
+        composable(Routes.ARTIST) { ArtistScreen(it.arguments?.getString("name").orEmpty(), back) }
+        composable(Routes.AUTO) { entry ->
+            AutoScreen(Smart.entries.first { it.name == entry.arguments?.getString("name") }, back)
+        }
+        composable(Routes.RULES, id) { RulePlaylistScreen(it.arguments?.getLong("id") ?: 0, back, nav::open) }
+        composable(Routes.EDIT_RULES, id) { entry ->
+            val editing = entry.arguments?.getLong("id") ?: 0
+            RuleEditorScreen(editing, back) { saved ->
+                nav.popBackStack()
+                if (editing == 0L) nav.open(Routes.rules(saved))
+            }
+        }
         composable(Routes.CONVERT, listOf(navArgument("uri") { type = NavType.StringType; nullable = true })) {
             ConverterScreen(it.arguments?.getString("uri"), back)
         }
