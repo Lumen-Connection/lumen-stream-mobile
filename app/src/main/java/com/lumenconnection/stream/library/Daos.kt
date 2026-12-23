@@ -92,6 +92,29 @@ interface TrackDao {
     )
     suspend fun editTags(id: Long, title: String, artist: String, searchKey: String, coverPath: String)
 
+    @Query("SELECT * FROM tracks")
+    suspend fun all(): List<TrackEntity>
+
+    @Query("SELECT * FROM tracks WHERE tagsRead = 0 AND filePath IS NOT NULL AND missing = 0 LIMIT :limit")
+    suspend fun withoutTags(limit: Int): List<TrackEntity>
+
+    /** O que a pessoa já preencheu vale mais que o arquivo. */
+    @Query(
+        """
+        UPDATE tracks SET tagsRead = 1,
+            durationMs = CASE WHEN durationMs > 0 THEN durationMs ELSE :durationMs END,
+            album = CASE WHEN album != '' THEN album ELSE :album END,
+            genre = CASE WHEN genre != '' THEN genre ELSE :genre END,
+            year = CASE WHEN year > 0 THEN year ELSE :year END
+        WHERE id = :id
+        """
+    )
+    suspend fun fillTags(id: Long, durationMs: Long, album: String, genre: String, year: Int)
+
+    /** O player abriu o arquivo e sabe quanto dura. */
+    @Query("UPDATE tracks SET durationMs = :ms WHERE id = :id AND durationMs <= 0")
+    suspend fun fillDuration(id: Long, ms: Long)
+
     @Query("UPDATE tracks SET missing = :missing WHERE id = :id")
     suspend fun setMissing(id: Long, missing: Boolean)
 
@@ -168,6 +191,9 @@ interface PlaylistDao {
     @Query("UPDATE playlists SET sortMode = :mode WHERE id = :id")
     suspend fun setSortMode(id: Long, mode: SortMode)
 
+    @Query("UPDATE playlists SET sourceUrl = :url, sourceSeen = :seen WHERE id = :id")
+    suspend fun setSource(id: Long, url: String, seen: String)
+
     @Query("UPDATE playlists SET syncFiles = :enabled WHERE id = :id")
     suspend fun setSyncFiles(id: Long, enabled: Boolean)
 
@@ -197,6 +223,43 @@ interface PlaylistDao {
         """
     )
     fun observeCoverTiles(): Flow<List<PlaylistTile>>
+}
+
+/** Correções de artista, fotos e playlists por regras. */
+@Dao
+interface ExtrasDao {
+    @Query("SELECT * FROM artist_rules")
+    fun observeArtistRules(): Flow<List<ArtistRuleEntity>>
+
+    @Query("SELECT * FROM artist_rules WHERE nameKey = :key AND kind = :kind")
+    suspend fun artistRule(key: String, kind: String): ArtistRuleEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun setArtistRule(rule: ArtistRuleEntity)
+
+    @Query("DELETE FROM artist_rules WHERE nameKey = :key AND kind = :kind")
+    suspend fun dropArtistRule(key: String, kind: String)
+
+    @Query("SELECT * FROM artist_images")
+    fun observeArtistImages(): Flow<List<ArtistImageEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun setArtistImage(image: ArtistImageEntity)
+
+    @Query("DELETE FROM artist_images WHERE nameKey = :key")
+    suspend fun dropArtistImage(key: String)
+
+    @Query("SELECT * FROM rule_playlists ORDER BY name COLLATE NOCASE")
+    fun observeRulePlaylists(): Flow<List<RulePlaylistEntity>>
+
+    @Query("SELECT * FROM rule_playlists WHERE id = :id")
+    suspend fun rulePlaylist(id: Long): RulePlaylistEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveRulePlaylist(playlist: RulePlaylistEntity): Long
+
+    @Query("DELETE FROM rule_playlists WHERE id = :id")
+    suspend fun deleteRulePlaylist(id: Long)
 }
 
 data class PlaylistTile(
@@ -230,6 +293,9 @@ interface PlaylistTrackDao {
     /** Ids com as posições reais — o cálculo do vão precisa dos valores gravados. */
     @Query("SELECT trackId, position FROM playlist_tracks WHERE playlistId = :playlistId ORDER BY position")
     suspend fun orderedPositions(playlistId: Long): List<TrackPosition>
+
+    @Query("SELECT * FROM playlist_tracks")
+    suspend fun all(): List<PlaylistTrackEntity>
 
     @Query("SELECT playlistId FROM playlist_tracks WHERE trackId = :trackId")
     suspend fun playlistsOf(trackId: Long): List<Long>

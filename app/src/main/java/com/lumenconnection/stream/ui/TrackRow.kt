@@ -17,6 +17,7 @@ import androidx.compose.material.icons.rounded.CloudDownload
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,6 +30,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -37,6 +40,7 @@ import com.lumenconnection.stream.library.TrackEntity
 import com.lumenconnection.stream.player.PlayerController
 import com.lumenconnection.stream.ui.theme.Lumen
 import com.lumenconnection.stream.ui.theme.LumenText
+import kotlinx.coroutines.flow.map
 
 /**
  * Linha de faixa ligada ao player e ao menu. Tocar define a lista visível como
@@ -51,23 +55,32 @@ fun TrackRow(
     inPlaylistId: Long? = null,
     /** Numa lista reordenável o toque longo é do arrastar; o menu fica nos três pontos. */
     longPressMenu: Boolean = true,
+    /** Onde se pode marcar várias; com a seleção aberta, o toque marca em vez de tocar. */
+    selection: Selection? = null,
 ) {
     val c = Lumen.colors
     val current by PlayerController.currentTrack.collectAsStateWithLifecycle()
     val isCurrent = current?.id == track.id
     var menuOpen by remember { mutableStateOf(false) }
+    val picking = selection?.active == true
+    val picked = picking && track.id in selection.ids
 
     Row(
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Lumen.dimens.radiusSm))
-            .background(if (isCurrent) c.accentSoft else Color.Transparent)
+            .background(if (isCurrent || picked) c.accentSoft else Color.Transparent)
+            .then(if (picking) Modifier.semantics { selected = picked } else Modifier)
             .combinedClickable(
-                onClickLabel = stringResource(R.string.action_play),
-                onLongClick = if (longPressMenu) ({ menuOpen = true }) else null,
+                onClickLabel = stringResource(if (picking) R.string.select_start else R.string.action_play),
+                onLongClick = if (longPressMenu && !picking) ({ menuOpen = true }) else null,
                 onClick = { 
-                    val playable = context.filterNot { it.isRemoteOnly }.map { it.id }
-                    PlayerController.playTrack(track, playable, contextName)
+                    if (picking) {
+                        selection.toggle(track.id)
+                    } else {
+                        val playable = context.filterNot { it.isRemoteOnly }.map { it.id }
+                        PlayerController.playTrack(track, playable, contextName)
+                    }
                  },
             )
             .heightIn(min = Lumen.dimens.row)
@@ -131,12 +144,13 @@ fun TrackRow(
         }
 
         if (track.durationMs > 0) Text(formatDuration(track.durationMs), style = LumenText.label)
-        Box {
+        if (picking) Checkbox(picked, onCheckedChange = null, modifier = Modifier.padding(end = 12.dp))
+        else Box {
             IconAction(
                 Icons.Rounded.MoreVert,
                 stringResource(R.string.action_more_for, track.title),
             ) { menuOpen = true }
-            TrackMenu(track, menuOpen, inPlaylistId) { menuOpen = false }
+            TrackMenu(track, menuOpen, inPlaylistId, selection?.let { { it.start(track.id) } }) { menuOpen = false }
         }
     }
 }

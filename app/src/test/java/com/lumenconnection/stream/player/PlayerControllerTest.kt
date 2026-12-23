@@ -61,11 +61,14 @@ class PlayerControllerTest {
         Graph.db.trackDao().byId(Graph.db.trackDao().insert(TrackEntity(title = title, filePath = path)))!!
     }
 
-    /** Deixa o player e o banco trabalharem até a condição valer. */
+    /**
+     * Deixa o player e o banco trabalharem até a condição valer. O relógio simulado
+     * anda pouco por volta: ele faz a música correr, e o banco responde no relógio real.
+     */
     private fun waitFor(what: String, condition: () -> Boolean) {
-        repeat(400) {
+        repeat(2000) {
             if (condition()) return
-            shadowOf(Looper.getMainLooper()).idleFor(20, TimeUnit.MILLISECONDS)
+            shadowOf(Looper.getMainLooper()).idleFor(3, TimeUnit.MILLISECONDS)
             Thread.sleep(5)
         }
         val p = PlayerController.exoPlayer

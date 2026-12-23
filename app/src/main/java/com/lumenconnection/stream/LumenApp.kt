@@ -1,5 +1,6 @@
 package com.lumenconnection.stream
 
+import com.lumenconnection.stream.media.LibraryCare
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -45,7 +46,10 @@ class LumenApp : Application(), SingletonImageLoader.Factory {
         createNotificationChannels()
         // Python + yt-dlp + ffmpeg são pesados: inicializa fora da main thread
         initYtDlp()
-        appScope.launch(Dispatchers.IO) { importHistory() }
+        appScope.launch(Dispatchers.IO) {
+            importHistory()
+            runCatching { LibraryCare.fillTags(this@LumenApp) }.onFailure { Log.e(TAG, "could not read tags", it) }
+        }
     }
 
     /** Inicializa yt-dlp + ffmpeg; pode ser chamada de novo após uma falha. */

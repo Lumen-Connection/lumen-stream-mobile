@@ -71,6 +71,10 @@ object LocalImport {
             addedAt = now,
             searchKey = TextUtils.searchKey(title, finalArtist),
             origin = Origin.LOCAL,
+            album = tags.album,
+            genre = tags.genre,
+            year = tags.year,
+            tagsRead = true,
         )
     }
 

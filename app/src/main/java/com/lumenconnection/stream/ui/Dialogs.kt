@@ -1,9 +1,7 @@
 package com.lumenconnection.stream.ui
 
-import android.graphics.Bitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import com.lumenconnection.stream.media.CoverFrame
 import android.content.Context
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
@@ -18,9 +16,11 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Image
@@ -38,20 +38,26 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.datastore.preferences.core.edit
 import coil3.compose.AsyncImage
 import com.lumenconnection.stream.Graph
 import com.lumenconnection.stream.R
+import com.lumenconnection.stream.library.LibraryRepository
 import com.lumenconnection.stream.library.PlaylistEntity
 import com.lumenconnection.stream.library.TrackEntity
+import com.lumenconnection.stream.media.CoverFrame
 import com.lumenconnection.stream.media.CoverStore
 import com.lumenconnection.stream.media.LocalImport
+import com.lumenconnection.stream.player.PlayerController
 import com.lumenconnection.stream.ui.theme.Lumen
 import com.lumenconnection.stream.ui.theme.LumenText
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +73,8 @@ fun LumenDialog(
     enabled: Boolean = true,
     danger: Boolean = false,
     cancel: Boolean = false,
+    /** Para formulários altos; quem tem lista própria rola sozinho. */
+    scroll: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val c = Lumen.colors
@@ -75,7 +83,13 @@ fun LumenDialog(
         containerColor = c.card,
         shape = RoundedCornerShape(20.dp),
         title = { Text(title, style = LumenText.section) },
-        text = { Column(verticalArrangement = Arrangement.spacedBy(12.dp), content = content) },
+        text = {
+            Column(
+                if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier,
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                content = content,
+            )
+        },
         confirmButton = {
             TextButton(enabled = enabled, onClick = onConfirm) {
                 val ink = if (!enabled) c.faint else if (danger) c.danger else c.accentText
@@ -106,13 +120,23 @@ fun ConfirmDialog(
     onDismiss = onDismiss,
 ) { Text(message, style = LumenText.small) }
 
+/** O que se escreve sobre uma música. */
+data class SongDraft(
+    val title: String,
+    val artist: String,
+    val album: String = "",
+    val genre: String = "",
+    val year: String = "",
+) {
+    constructor(t: TrackEntity) : this(t.title, t.artist, t.album, t.genre, if (t.year > 0) "${t.year}" else "")
+}
+
 /** Editar título e artista: muda só na biblioteca, nunca no arquivo. */
 @Composable
 fun EditTrackDialog(track: TrackEntity, onDismiss: () -> Unit) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var title by remember { mutableStateOf(track.title) }
-    var artist by remember { mutableStateOf(track.artist) }
+    var draft by remember { mutableStateOf(SongDraft(track)) }
     var cover by remember { mutableStateOf(track.coverPath) }
     var failed by remember { mutableStateOf(false) }
     // Capas escolhidas e depois trocadas, ou abandonadas no Cancelar: não ficam no disco.
@@ -135,32 +159,36 @@ fun EditTrackDialog(track: TrackEntity, onDismiss: () -> Unit) {
     val chosen = source
     if (framing && chosen != null) {
         val image = remember(chosen) { chosen.asImageBitmap() }
-        var draft by remember(chosen) { mutableStateOf(frame) }
+        var placing by remember(chosen) { mutableStateOf(frame) }
         LumenDialog(
             title = stringResource(R.string.cover_frame_title),
             confirm = stringResource(R.string.cover_frame_use),
             cancel = true,
             onConfirm = {
                 scope.launch {
-                    val saved = withContext(Dispatchers.IO) { CoverStore.save(context, CoverStore.framed(chosen, draft)) }
+                    val saved = withContext(Dispatchers.IO) { CoverStore.save(context, CoverStore.framed(chosen, placing)) }
                     failed = saved == null
-                    saved?.let { picked += it; cover = it; frame = draft }
+                    saved?.let { picked += it; cover = it; frame = placing }
                     framing = false
                 }
             },
             onDismiss = { framing = false },
-        ) { CoverFramer(image, draft) { draft = it } }
+        ) { CoverFramer(image, placing) { placing = it } }
         return
     }
     val forget = { keep: String -> picked.filter { it != keep }.forEach { CoverStore.delete(context, it) } }
     LumenDialog(
         title = stringResource(R.string.song_edit),
         confirm = stringResource(R.string.action_save),
-        enabled = title.isNotBlank(),
+        enabled = draft.title.isNotBlank(),
         cancel = true,
+        scroll = true,
         onConfirm = {
             scope.launch {
-                val old = Graph.library.editTrack(track.id, title.trim(), artist.trim(), cover)
+                val old = Graph.library.editTrack(track.id, draft.title.trim(), draft.artist.trim(), cover)
+                val rest = LibraryRepository.Change(album = draft.album, genre = draft.genre, year = draft.year.toIntOrNull() ?: 0)
+                Graph.library.edit(mapOf(track.id to rest))
+                PlayerController.refresh()
                 old?.let { CoverStore.delete(context, it) }
                 forget(cover)
                 onDismiss()
@@ -170,7 +198,7 @@ fun EditTrackDialog(track: TrackEntity, onDismiss: () -> Unit) {
     ) {
         val pick = { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
         EditTrackFields(
-            track, title, { title = it }, artist, { artist = it }, cover, pick,
+            track, draft, { draft = it }, cover, pick,
             { cover = ""; source = null }, failed,
             onAdjust = if (source != null) ({ framing = true }) else null,
         )
@@ -181,10 +209,8 @@ fun EditTrackDialog(track: TrackEntity, onDismiss: () -> Unit) {
 @Composable
 internal fun ColumnScope.EditTrackFields(
     track: TrackEntity,
-    title: String,
-    onTitle: (String) -> Unit,
-    artist: String,
-    onArtist: (String) -> Unit,
+    draft: SongDraft,
+    onDraft: (SongDraft) -> Unit,
     cover: String,
     onPick: () -> Unit,
     onRemove: () -> Unit,
@@ -220,8 +246,13 @@ internal fun ColumnScope.EditTrackFields(
     if (failed) {
         Text(stringResource(R.string.song_cover_failed), style = LumenText.small.copy(color = Lumen.colors.danger))
     }
-    LumenTextField(title, onTitle, stringResource(R.string.song_title_hint))
-    LumenTextField(artist, onArtist, stringResource(R.string.song_artist_hint))
+    Field(R.string.sort_title, draft.title) { onDraft(draft.copy(title = it)) }
+    Field(R.string.song_artist, draft.artist) { onDraft(draft.copy(artist = it)) }
+    Field(R.string.song_album, draft.album) { onDraft(draft.copy(album = it)) }
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.weight(1.6f)) { Field(R.string.song_genre, draft.genre) { onDraft(draft.copy(genre = it)) } }
+        Box(Modifier.weight(1f)) { Field(R.string.song_year, draft.year, number = true) { onDraft(draft.copy(year = it)) } }
+    }
     Text(stringResource(R.string.song_edit_note), style = LumenText.small.copy(color = Lumen.colors.muted))
 }
 

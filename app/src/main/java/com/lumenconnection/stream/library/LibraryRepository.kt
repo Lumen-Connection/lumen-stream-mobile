@@ -1,5 +1,6 @@
 package com.lumenconnection.stream.library
 
+import androidx.room.withTransaction
 import com.lumenconnection.stream.db.MediaItem
 import com.lumenconnection.stream.media.LocalImport
 import com.lumenconnection.stream.util.PositionGap
@@ -194,6 +195,108 @@ class LibraryRepository(private val db: LibraryDatabase) {
         val before = tracks.byId(trackId) ?: return null
         tracks.editTags(trackId, title, artist, TextUtils.searchKey(title, artist), coverPath)
         return before.coverPath.takeIf { it.isNotBlank() && it != coverPath }
+    }
+
+    /** O que mudar em várias músicas de uma vez. Nulo deixa como está. */
+    data class Change(
+        val title: String? = null,
+        val artist: String? = null,
+        val album: String? = null,
+        val genre: String? = null,
+        val year: Int? = null,
+    )
+
+    /** Grava as mudanças e devolve como as músicas estavam, para [restore]. */
+    suspend fun edit(changes: Map<Long, Change>): List<TrackEntity> = db.withTransaction {
+        changes.mapNotNull { (id, c) ->
+            val before = tracks.byId(id) ?: return@mapNotNull null
+            val title = c.title?.trim()?.ifEmpty { null } ?: before.title
+            val artist = c.artist?.trim() ?: before.artist
+            val after = before.copy(
+                title = title,
+                artist = artist,
+                album = c.album?.trim() ?: before.album,
+                genre = c.genre?.trim() ?: before.genre,
+                year = c.year ?: before.year,
+                searchKey = TextUtils.searchKey(title, artist),
+                // Só nome e artista brigam com o que vem do computador.
+                localEdit = before.localEdit || title != before.title || artist != before.artist,
+            )
+            if (after == before) return@mapNotNull null
+            tracks.update(after)
+            before
+        }
+    }
+
+    /** Desfaz [edit]. Mexe só no que ele muda: a música pode ter tocado nesse meio tempo. */
+    suspend fun restore(before: List<TrackEntity>) = db.withTransaction {
+        before.forEach { b ->
+            val now = tracks.byId(b.id) ?: return@forEach
+            tracks.update(
+                now.copy(
+                    title = b.title, artist = b.artist, album = b.album, genre = b.genre, year = b.year,
+                    searchKey = b.searchKey, localEdit = b.localEdit,
+                )
+            )
+        }
+    }
+
+    // --- Artistas ---
+
+    /**
+     * Guarda uma correção de artista e devolve como desfazê-la. O texto da música
+     * nunca muda.
+     */
+    suspend fun fixArtist(name: String, kind: String, value: String): suspend () -> Unit {
+        val dao = db.extrasDao()
+        val key = Artists.key(name)
+        val before = dao.artistRule(key, kind)
+        dao.setArtistRule(ArtistRuleEntity(key, kind, value))
+        return { if (before != null) dao.setArtistRule(before) else dao.dropArtistRule(key, kind) }
+    }
+
+    // --- Conserto ---
+
+    /**
+     * Junta a mesma música em uma só: as outras deixam para [keep] as reproduções, a
+     * curtida e as playlists, e saem da lista. Nenhum arquivo é apagado.
+     */
+    suspend fun merge(keep: Long, others: List<Long>) = db.withTransaction {
+        var best = tracks.byId(keep) ?: return@withTransaction
+        for (gone in others.filter { it != keep }.mapNotNull { tracks.byId(it) }) {
+            val liked = best.liked || gone.liked
+            best = best.copy(
+                playCount = best.playCount + gone.playCount,
+                pendingPlayDelta = best.pendingPlayDelta + gone.playCount,
+                lastPlayedAt = maxOf(best.lastPlayedAt, gone.lastPlayedAt),
+                addedAt = minOf(best.addedAt, gone.addedAt),
+                likeDirty = best.likeDirty || liked != best.liked,
+                liked = liked,
+                likedAt = maxOf(best.likedAt, gone.likedAt),
+                coverPath = best.coverPath.ifBlank { gone.coverPath },
+            )
+            links.all().filter { it.trackId == gone.id && it.playlistId !in links.playlistsOf(keep) }
+                .forEach { links.insert(it.copy(trackId = keep)) }
+            tracks.deleteById(gone.id)
+        }
+        tracks.update(best)
+    }
+
+    /**
+     * Uma música que a pessoa acabou de escolher no aparelho. Se é uma que tinha
+     * sumido, ela volta com curtidas, playlists e reproduções; se já existe, nada muda.
+     */
+    suspend fun addOrRelink(track: TrackEntity): Long {
+        track.filePath?.let { tracks.byPath(it) }?.let {
+            if (it.missing) tracks.setMissing(it.id, false)
+            return it.id
+        }
+        fun name(t: TrackEntity) = TitleCleaner.clean(t.title, t.artist).let { (t, a) -> Artists.key("$a $t") }
+        val lost = tracks.all().filter { it.missing && it.origin != Origin.SYNC && name(it) == name(track) }
+            .singleOrNull { it.durationMs == 0L || track.durationMs == 0L || kotlin.math.abs(it.durationMs - track.durationMs) <= 2_500 }
+        if (lost == null) return tracks.insert(track)
+        tracks.update(lost.copy(filePath = track.filePath, missing = false, tagsRead = false))
+        return lost.id
     }
 
     /**

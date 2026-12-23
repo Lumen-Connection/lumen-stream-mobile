@@ -99,4 +99,6 @@ jobs:
           files: |
             app/build/outputs/apk/release/*.apk
             app/build/outputs/apk/release/SHA256SUMS.txt
+          # O mesmo texto da janela de novidades do app (News.kt).
+          body_path: docs/novidades/${{ github.ref_name }}.md
           generate_release_notes: true

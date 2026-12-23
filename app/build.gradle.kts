@@ -18,8 +18,8 @@ android {
         // 36 de propósito: mirar no 37 passa a exigir a permissão de rede local
         // em tempo de execução, e a sincronização com o PC depende dela.
         targetSdk = 36
-        versionCode = 10
-        versionName = "2.4.0"
+        versionCode = 11
+        versionName = "2.6.0"
 
         ndk {
             // ABIs suportadas pelo youtubedl-android (Python embutido)
@@ -74,6 +74,12 @@ android {
         unitTests {
             // O Robolectric roda os DAOs e as telas de verdade na JVM, sem emulador.
             isIncludeAndroidResources = true
+            // As telas são o grosso do tempo: cada classe num processo.
+            all {
+                it.maxParallelForks = 3
+                // O log do GitHub diz o que falhou, e não só a linha.
+                it.testLogging.exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+            }
         }
     }
 }

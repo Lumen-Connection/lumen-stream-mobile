@@ -199,4 +199,72 @@ class LibraryRepositoryTest {
         repo.toggleLike(tid)
         assertTrue(!db.trackDao().byId(tid)!!.liked)
     }
+
+    @Test
+    fun `editar varias e desfazer nao perde o que tocou no meio`() = runTest {
+        val a = newTrack("A"); val b = newTrack("B")
+        val before = repo.edit(mapOf(a to LibraryRepository.Change(artist = "Nina", year = 1999), b to LibraryRepository.Change(genre = "Rock")))
+        assertEquals(2, before.size)
+        val now = db.trackDao().byId(a)!!
+        assertEquals(listOf("A", "Nina", 1999, "a nina"), listOf(now.title, now.artist, now.year, now.searchKey))
+        assertTrue("a sincronização não pode trazer o nome antigo", now.localEdit)
+        assertTrue("gênero não vem do computador", !db.trackDao().byId(b)!!.localEdit)
+        db.trackDao().registerPlay(a, 5)
+        repo.restore(before)
+        val back = db.trackDao().byId(a)!!
+        assertEquals(listOf("Artista", 0, 1, false), listOf(back.artist, back.year, back.playCount, back.localEdit))
+        assertTrue("sem mudança, nada a desfazer", repo.edit(mapOf(a to LibraryRepository.Change(artist = "Artista"))).isEmpty())
+    }
+
+    @Test
+    fun `corrigir artista se desfaz ate a correcao anterior`() = runTest {
+        val dao = db.extrasDao()
+        repo.fixArtist("Jennie Kim", ArtistRuleEntity.ALIAS, "JENNIE")
+        val undo = repo.fixArtist("jennie kim", ArtistRuleEntity.ALIAS, "Outra")
+        assertEquals("Outra", dao.observeArtistRules().first().single().value)
+        undo()
+        assertEquals("JENNIE", dao.observeArtistRules().first().single().value)
+        repo.fixArtist("X", ArtistRuleEntity.HIDDEN, "X")()
+        assertEquals(1, dao.observeArtistRules().first().size)
+    }
+
+    @Test
+    fun `juntar repetidas soma e guarda as playlists`() = runTest {
+        val a = newTrack("A"); val b = newTrack("A2")
+        val both = repo.createPlaylist("As duas"); val only = repo.createPlaylist("Só a outra")
+        repo.addTrackToPlaylist(both, a); repo.addTrackToPlaylist(both, b); repo.addTrackToPlaylist(only, b)
+        repeat(3) { db.trackDao().registerPlay(b, 7) }
+        db.trackDao().registerPlay(a, 9)
+        repo.toggleLike(b)
+        repo.merge(a, listOf(a, b))
+        val kept = db.trackDao().all().single()
+        assertEquals(listOf(a, 4, 9L, true), listOf(kept.id, kept.playCount, kept.lastPlayedAt, kept.liked))
+        assertEquals(listOf(a), db.playlistTrackDao().orderedTrackIds(both))
+        assertEquals(listOf(a), db.playlistTrackDao().orderedTrackIds(only))
+    }
+
+    @Test
+    fun `escolher de novo o arquivo que sumiu traz a musica de volta`() = runTest {
+        val old = db.trackDao().insert(
+            TrackEntity(title = "Zen", artist = "Nina", filePath = "content://velho", durationMs = 200_000, playCount = 8, missing = true)
+        )
+        val picked = TrackEntity(title = "Nina - Zen (Official Video)", artist = "Nina", filePath = "content://novo", durationMs = 201_000)
+        assertEquals(old, repo.addOrRelink(picked))
+        val back = db.trackDao().byId(old)!!
+        assertEquals(listOf("content://novo", false, 8), listOf(back.filePath, back.missing, back.playCount))
+        assertEquals("o mesmo arquivo não duplica", old, repo.addOrRelink(picked))
+        assertTrue(repo.addOrRelink(picked.copy(filePath = "content://mais")) != old)
+    }
+
+    @Test
+    fun `duracao zero e preenchida e o que a pessoa escreveu fica`() = runTest {
+        val id = db.trackDao().insert(TrackEntity(title = "Z", filePath = "/z", genre = "Meu"))
+        assertEquals(1, db.trackDao().withoutTags(9).size)
+        db.trackDao().fillTags(id, 123_000, "Disco", "Outro", 2001)
+        val t = db.trackDao().byId(id)!!
+        assertEquals(listOf(123_000L, "Disco", "Meu", 2001), listOf(t.durationMs, t.album, t.genre, t.year))
+        assertTrue(db.trackDao().withoutTags(9).isEmpty())
+        db.trackDao().fillDuration(id, 5)
+        assertEquals(123_000L, db.trackDao().byId(id)!!.durationMs)
+    }
 }

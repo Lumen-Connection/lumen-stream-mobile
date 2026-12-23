@@ -1,6 +1,6 @@
 package com.lumenconnection.stream.ui.screens
 
-import com.lumenconnection.stream.ui.ScreenHeading
+import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -19,30 +19,41 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AudioFile
+import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
-import androidx.compose.material.icons.rounded.LibraryMusic
-import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.FileOpen
+import androidx.compose.material.icons.rounded.FilterAlt
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.LibraryMusic
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.LinkOff
+import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.SaveAlt
 import androidx.compose.material.icons.rounded.Sell
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.Star
-import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.StarBorder
+import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.VideoLibrary
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Icon
@@ -51,7 +62,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -64,7 +74,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -73,6 +83,7 @@ import coil3.compose.AsyncImage
 import com.lumenconnection.stream.Graph
 import com.lumenconnection.stream.R
 import com.lumenconnection.stream.db.MediaItem
+import com.lumenconnection.stream.library.Artists
 import com.lumenconnection.stream.library.PlaylistEntity
 import com.lumenconnection.stream.library.PlaylistTile
 import com.lumenconnection.stream.library.TrackEntity
@@ -80,9 +91,12 @@ import com.lumenconnection.stream.media.LocalImport
 import com.lumenconnection.stream.player.PlayerController
 import com.lumenconnection.stream.ui.ButtonKind
 import com.lumenconnection.stream.ui.Choice
+import com.lumenconnection.stream.ui.CleanTitlesDialog
 import com.lumenconnection.stream.ui.ConfirmDialog
 import com.lumenconnection.stream.ui.EmptyState
 import com.lumenconnection.stream.ui.IconAction
+import com.lumenconnection.stream.ui.LinkDialog
+import com.lumenconnection.stream.ui.LinkNewsDialog
 import com.lumenconnection.stream.ui.LumenButton
 import com.lumenconnection.stream.ui.LumenDialog
 import com.lumenconnection.stream.ui.LumenTextField
@@ -90,21 +104,26 @@ import com.lumenconnection.stream.ui.MenuItem
 import com.lumenconnection.stream.ui.PlaylistCover
 import com.lumenconnection.stream.ui.PlaylistDialog
 import com.lumenconnection.stream.ui.Routes
+import com.lumenconnection.stream.ui.ScreenHeading
+import com.lumenconnection.stream.ui.Selection
+import com.lumenconnection.stream.ui.SelectionBar
 import com.lumenconnection.stream.ui.SubpageHeader
 import com.lumenconnection.stream.ui.TrackRow
 import com.lumenconnection.stream.ui.formatDuration
+import com.lumenconnection.stream.ui.rememberM3uExport
+import com.lumenconnection.stream.ui.rememberM3uImport
 import com.lumenconnection.stream.ui.shareFile
-import com.lumenconnection.stream.ui.viewFile
 import com.lumenconnection.stream.ui.theme.Lumen
 import com.lumenconnection.stream.ui.theme.LumenText
+import com.lumenconnection.stream.ui.viewFile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 private enum class Section(val label: Int) {
     Songs(R.string.library_songs),
     Playlists(R.string.library_playlists),
+    Artists(R.string.library_artists),
     Liked(R.string.library_liked),
     Files(R.string.library_files),
 }
@@ -121,6 +140,7 @@ fun LibraryScreen(open: (String) -> Unit) {
     var adding by remember { mutableStateOf(false) }
     var creating by remember { mutableStateOf(false) }
     val pickFiles = rememberFilePicker()
+    val openM3u = rememberM3uImport { open(Routes.playlist(it)) }
 
     Column(Modifier.fillMaxSize()) {
         Row(
@@ -137,9 +157,17 @@ fun LibraryScreen(open: (String) -> Unit) {
                         adding = false
                         creating = true
                     }
+                    MenuItem(Icons.Rounded.FilterAlt, R.string.rules_create) {
+                        adding = false
+                        open(Routes.editRules(0))
+                    }
                     MenuItem(Icons.Rounded.AudioFile, R.string.library_add_files) {
                         adding = false
                         pickFiles()
+                    }
+                    MenuItem(Icons.Rounded.FileOpen, R.string.m3u_open) {
+                        adding = false
+                        openM3u()
                     }
                 }
             }
@@ -155,6 +183,7 @@ fun LibraryScreen(open: (String) -> Unit) {
         when (section) {
             Section.Songs -> SongsSection(open, pickFiles)
             Section.Playlists -> PlaylistsSection(open) { creating = true }
+            Section.Artists -> ArtistsSection(open)
             Section.Liked -> LikedSection()
             Section.Files -> FilesSection(open)
         }
@@ -177,7 +206,7 @@ fun LikedScreen(onBack: () -> Unit) = Column(Modifier.fillMaxSize()) {
 
 /** Músicas que já estão no aparelho: o app guarda o endereço e nunca copia o arquivo. */
 @Composable
-private fun rememberFilePicker(): () -> Unit {
+fun rememberFilePicker(): () -> Unit {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val unknown = stringResource(R.string.unknown_artist)
@@ -185,8 +214,8 @@ private fun rememberFilePicker(): () -> Unit {
         scope.launch(Dispatchers.IO) {
             uris.forEach { uri ->
                 val track = LocalImport.buildTrack(context, uri, unknown) ?: return@forEach
-                // O índice único em filePath evita duplicar o mesmo arquivo.
-                runCatching { Graph.db.trackDao().insert(track) }
+                // Escolher de novo uma que tinha sumido traz a antiga de volta.
+                runCatching { Graph.library.addOrRelink(track) }.onFailure { Log.w("Library", "could not add", it) }
             }
         }
     }
@@ -229,13 +258,25 @@ private fun SongsSection(open: (String) -> Unit, pickFiles: () -> Unit) {
         return
     }
     val shown = remember(tracks, sort) { sort.apply(tracks) }
-    TrackList(shown, stringResource(R.string.library_songs)) {
+    val selection = remember { Selection() }
+    var more by remember { mutableStateOf(false) }
+    var cleaning by remember { mutableStateOf(false) }
+    if (cleaning) CleanTitlesDialog(tracks) { cleaning = false }
+    TrackList(shown, stringResource(R.string.library_songs), selection) {
         Box {
             IconAction(
                 Icons.AutoMirrored.Rounded.Sort,
                 stringResource(R.string.sort_by, stringResource(sort.label)),
             ) { sorting = true }
             SortMenu(sorting, SongSort.entries, sort, { it.label }, { sorting = false }) { sort = it }
+        }
+        Box {
+            IconAction(Icons.Rounded.MoreVert, stringResource(R.string.action_more)) { more = true }
+            DropdownMenu(more, onDismissRequest = { more = false }) {
+                MenuItem(Icons.Rounded.CheckCircle, R.string.select_start) { more = false; selection.start() }
+                MenuItem(Icons.Rounded.CleaningServices, R.string.titles_clean) { more = false; cleaning = true }
+                MenuItem(Icons.Rounded.Build, R.string.repair_title) { more = false; open(Routes.REPAIR) }
+            }
         }
     }
 }
@@ -256,10 +297,16 @@ private fun LikedSection() {
 }
 
 @Composable
-private fun TrackList(tracks: List<TrackEntity>, name: String, trailing: @Composable () -> Unit = {}) {
+fun TrackList(
+    tracks: List<TrackEntity>,
+    name: String,
+    selection: Selection = remember { Selection() },
+    trailing: @Composable () -> Unit = {},
+) = Column {
+    SelectionBar(selection, tracks)
     LazyColumn(contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
-        item { PlayAllRow(tracks, name, trailing) }
-        items(tracks, key = { it.id }) { TrackRow(it, tracks, name) }
+        if (!selection.active) item { PlayAllRow(tracks, name, trailing) }
+        items(tracks, key = { it.id }) { TrackRow(it, tracks, name, selection = selection) }
     }
 }
 
@@ -317,20 +364,20 @@ private fun PlaylistsSection(open: (String) -> Unit, onCreate: () -> Unit) {
     val loaded by remember { Graph.db.playlistDao().observeAllByName() }.collectAsStateWithLifecycle(null)
     val tiles by rememberTiles()
     val playlists = loaded ?: return
-    if (playlists.isEmpty()) {
+    if (playlists.isEmpty()) Column(Modifier.verticalScroll(rememberScrollState())) {
+        AutoRow(open, create = true)
         EmptyState(
             Icons.AutoMirrored.Rounded.QueueMusic,
             stringResource(R.string.playlist_none_yet),
             stringResource(R.string.playlist_none_hint),
         ) { LumenButton(stringResource(R.string.playlist_new), onCreate, icon = Icons.Rounded.Add) }
-        return
-    }
-    LazyVerticalGrid(
+    } else     LazyVerticalGrid(
         GridCells.Adaptive(minSize = 150.dp),
         contentPadding = PaddingValues(Lumen.dimens.margin),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        item(span = { GridItemSpan(maxLineSpan) }) { AutoRow(open, margin = 0.dp, create = true) }
         items(playlists, key = { it.id }) { playlist ->
             PlaylistCard(playlist, tiles[playlist.id].orEmpty()) { open(Routes.playlist(playlist.id)) }
         }
@@ -366,10 +413,25 @@ fun PlaylistMenu(playlist: PlaylistEntity, expanded: Boolean, onDismiss: () -> U
     val scope = rememberCoroutineScope()
     var editing by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
+    var linking by remember { mutableStateOf(false) }
+    var checking by remember { mutableStateOf<String?>(null) }
+    val export = rememberM3uExport(playlist)
     DropdownMenu(expanded, onDismissRequest = onDismiss) {
         MenuItem(Icons.Rounded.Edit, R.string.playlist_edit) { onDismiss(); editing = true }
+        if (playlist.sourceUrl.isBlank()) {
+            MenuItem(Icons.Rounded.Link, R.string.link_follow) { onDismiss(); linking = true }
+        } else {
+            MenuItem(Icons.Rounded.Refresh, R.string.link_news) { onDismiss(); checking = playlist.sourceUrl }
+            MenuItem(Icons.Rounded.LinkOff, R.string.link_stop) {
+                onDismiss()
+                scope.launch { Graph.db.playlistDao().setSource(playlist.id, "", "") }
+            }
+        }
+        MenuItem(Icons.Rounded.SaveAlt, R.string.m3u_export) { onDismiss(); export() }
         MenuItem(Icons.Rounded.Delete, R.string.playlist_delete, danger = true) { onDismiss(); deleting = true }
     }
+    if (linking) LinkDialog({ linking = false }) { linking = false; checking = it }
+    checking?.let { LinkNewsDialog(playlist, it) { checking = null } }
     if (editing) {
         PlaylistDialog(playlist, onDismiss = { editing = false }) { name, c1, c2, image ->
             Graph.library.renamePlaylist(playlist.id, name)

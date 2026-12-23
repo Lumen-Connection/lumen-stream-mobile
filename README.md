@@ -29,7 +29,12 @@ Volumen é o novo nome do **Lumen Stream**. A versão 2.0 também traz para dent
 - Toca com a tela apagada, com controles na notificação, na tela de bloqueio e no fone
 - Playlists com capa e ordem livre, curtidas, fila, aleatório e repetição
 - Também toca as músicas que já estão no aparelho, sem copiar os arquivos
-- Troca o nome, o artista e a capa de qualquer música
+- Edita nome, artista, álbum, gênero, ano e capa, uma música ou várias de uma vez, com desfazer
+- Perfil de cada artista, com as participações, e correção de nomes separados por engano
+- Listas automáticas, playlists por regras e playlists que acompanham um link
+- Rádio da música, montada só com a sua biblioteca, e timer para dormir
+- Limpeza de títulos, reparo de arquivos que sumiram, músicas repetidas e playlists `.m3u8`
+- Backup de tudo num arquivo só, menos os arquivos das músicas
 
 **Converter**
 - Áudio, vídeo e imagem entre os formatos comuns, GIF de um vídeo, vídeo sem som e fotos num PDF, tudo no aparelho
@@ -87,7 +92,12 @@ Volumen is the new name of **Lumen Stream**. Version 2.0 also brings in [Lumen M
 - Plays with the screen off, with notification, lock screen and headset controls
 - Playlists with covers and free ordering, likes, queue, shuffle and repeat
 - Also plays music already on the device, without copying the files
-- Change any song's name, artist and cover
+- Edit name, artist, album, genre, year and cover, for one song or several at once, with undo
+- A profile for each artist, with features, and fixes for names split by mistake
+- Automatic lists, rule-based playlists and playlists that follow a link
+- Song radio built only from your library, and a sleep timer
+- Title clean-up, repair for missing files, duplicate songs and `.m3u8` playlists
+- Back up everything in a single file, except the song files
 
 **Convert**
 - Audio, video and images between the common formats, GIF from a video, video without sound and photos into one PDF, all on the device

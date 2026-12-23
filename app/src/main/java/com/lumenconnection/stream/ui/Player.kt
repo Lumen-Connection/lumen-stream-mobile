@@ -1,15 +1,5 @@
 package com.lumenconnection.stream.ui
 
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.StrokeCap
-import com.lumenconnection.stream.ui.theme.LocalScene
-import com.lumenconnection.stream.ui.theme.Skin
-import com.lumenconnection.stream.ui.theme.rememberSkinImage
-import com.lumenconnection.stream.ui.theme.skinBackdrop
-import com.lumenconnection.stream.ui.theme.skinGoal
-import com.lumenconnection.stream.ui.theme.skinTrail
-import com.lumenconnection.stream.ui.theme.skinTraveler
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -19,11 +9,14 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -36,6 +29,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -44,19 +38,24 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
+import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -66,21 +65,29 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -91,10 +98,18 @@ import com.lumenconnection.stream.R
 import com.lumenconnection.stream.library.RepeatMode
 import com.lumenconnection.stream.library.TrackEntity
 import com.lumenconnection.stream.player.PlayerController
+import com.lumenconnection.stream.ui.theme.LocalScene
 import com.lumenconnection.stream.ui.theme.Lumen
 import com.lumenconnection.stream.ui.theme.LumenText
+import com.lumenconnection.stream.ui.theme.Skin
 import com.lumenconnection.stream.ui.theme.colorFromHex
 import com.lumenconnection.stream.ui.theme.mix
+import com.lumenconnection.stream.ui.theme.rememberSkinImage
+import com.lumenconnection.stream.ui.theme.skinBackdrop
+import com.lumenconnection.stream.ui.theme.skinGoal
+import com.lumenconnection.stream.ui.theme.skinTrail
+import com.lumenconnection.stream.ui.theme.skinTraveler
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /** Barra de reprodução acima das abas; some quando não há faixa carregada. */
@@ -105,6 +120,7 @@ fun MiniPlayer(onExpand: () -> Unit, modifier: Modifier = Modifier) {
     val playing by PlayerController.isPlaying.collectAsStateWithLifecycle()
     val position by PlayerController.positionMs.collectAsStateWithLifecycle()
     val duration by PlayerController.durationMs.collectAsStateWithLifecycle()
+    var menuOpen by remember { mutableStateOf(false) }
 
     Column(
         modifier
@@ -112,7 +128,12 @@ fun MiniPlayer(onExpand: () -> Unit, modifier: Modifier = Modifier) {
             .fillMaxWidth()
             .clip(RoundedCornerShape(Lumen.dimens.radius))
             .background(c.accentSoft)
-            .clickable(onClickLabel = stringResource(R.string.player_open), onClick = onExpand)
+            .combinedClickable(
+                onClickLabel = stringResource(R.string.player_open),
+                onLongClickLabel = stringResource(R.string.action_more),
+                onLongClick = { menuOpen = true },
+                onClick = onExpand,
+            )
             // Puxar para cima abre, como em qualquer player.
             .pointerInput(Unit) {
                 var dragged = 0f
@@ -137,6 +158,7 @@ fun MiniPlayer(onExpand: () -> Unit, modifier: Modifier = Modifier) {
                     overflow = TextOverflow.Ellipsis,
                 )
             }
+            Box { TrackMenu(track, menuOpen) { menuOpen = false } }
             Row {
                 PlayPause(playing, tint = c.text)
                 IconAction(Icons.Rounded.SkipNext, stringResource(R.string.player_next), tint = c.text) {
@@ -195,8 +217,11 @@ fun NowPlaying(onClose: () -> Unit, onSound: () -> Unit) {
     val track = PlayerController.currentTrack.collectAsStateWithLifecycle().value ?: return
     var showQueue by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
     val contextName by PlayerController.contextName.collectAsStateWithLifecycle()
     BackHandler { if (showQueue) showQueue = false else onClose() }
+
+    if (editing) EditTrackDialog(track) { editing = false }
 
     // O alto da tela puxa a cor da capa; embaixo volta ao fundo do tema, onde
     // ficam os textos e controles.
@@ -221,12 +246,13 @@ fun NowPlaying(onClose: () -> Unit, onSound: () -> Unit) {
         Column(Modifier.widthIn(max = 900.dp).fillMaxSize().padding(horizontal = 8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconAction(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.player_close), tint = c.text, iconSize = 30.dp, onClick = onClose)
-                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                Column(Modifier.weight(1f).padding(start = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(stringResource(R.string.player_now_playing), style = LumenText.label)
                     if (contextName.isNotBlank()) {
                         Text(contextName, style = LumenText.small.copy(color = c.text), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                 }
+                IconAction(Icons.Rounded.Edit, stringResource(R.string.song_edit), tint = c.text) { editing = true }
                 Box {
                     IconAction(Icons.Rounded.MoreVert, stringResource(R.string.action_more), tint = c.text) { menuOpen = true }
                     TrackMenu(track, menuOpen) { menuOpen = false }
@@ -236,11 +262,11 @@ fun NowPlaying(onClose: () -> Unit, onSound: () -> Unit) {
                 val wide = maxWidth > maxHeight
                 val art: @Composable (Modifier) -> Unit = { m ->
                     if (showQueue) QueueList(m) else Box(m, contentAlignment = Alignment.Center) {
-                        Vinyl(track, Modifier.sizeIn(maxWidth = 380.dp, maxHeight = 380.dp).fillMaxSize().aspectRatio(1f))
+                        Vinyl(track, Modifier.sizeIn(maxWidth = 380.dp, maxHeight = 380.dp).fillMaxSize().aspectRatio(1f).holdForMenu { menuOpen = true })
                     }
                 }
                 val controls: @Composable (Modifier) -> Unit = { m ->
-                    Controls(track, showQueue, { showQueue = !showQueue }, onSound, m)
+                    Controls(track, showQueue, { showQueue = !showQueue }, onSound, { menuOpen = true }, m)
                 }
                 // Deitado, disco e controles lado a lado: empilhados não caberiam.
                 if (wide) Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -261,6 +287,7 @@ private fun Controls(
     queueOpen: Boolean,
     onQueue: () -> Unit,
     onSound: () -> Unit,
+    onMenu: () -> Unit,
     modifier: Modifier,
 ) {
     val c = Lumen.colors
@@ -275,7 +302,7 @@ private fun Controls(
 
     Column(modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
+            Column(Modifier.weight(1f).holdForMenu(onMenu)) {
                 Text(saved?.title ?: track.title, style = LumenText.title, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
                     (saved?.artist ?: track.artist).ifBlank { stringResource(R.string.unknown_artist) },
@@ -328,12 +355,65 @@ private fun Controls(
                 repeat != RepeatMode.OFF,
             ) { PlayerController.cycleRepeatMode() }
         }
-        Row(
+        FlowRow(
             Modifier.fillMaxWidth().padding(top = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Choice(stringResource(R.string.queue_up_next), queueOpen, onQueue, icon = Icons.AutoMirrored.Rounded.QueueMusic)
             Choice(stringResource(R.string.sound_eq), false, onSound, icon = Icons.Rounded.Tune)
+            SleepTimer()
+        }
+    }
+}
+
+/** Segurar abre o menu da música; o toque simples não faz nada aqui. */
+@Composable
+private fun Modifier.holdForMenu(onHold: () -> Unit): Modifier {
+    val label = stringResource(R.string.action_more)
+    val haptics = LocalHapticFeedback.current
+    val hold by rememberUpdatedState(onHold)
+    return pointerInput(Unit) {
+        detectTapGestures(onLongPress = {
+            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+            hold()
+        })
+    }.semantics { onLongClick(label) { hold(); true } }
+}
+
+private val SLEEP_MINUTES = listOf(15, 30, 45, 60)
+
+/** Parar sozinho, depois de um tempo ou quando a música acabar. */
+@Composable
+private fun SleepTimer() {
+    val sleep by PlayerController.sleep.collectAsStateWithLifecycle()
+    var open by remember { mutableStateOf(false) }
+    val left by produceState(0, sleep) {
+        val end = sleep?.endsAt ?: return@produceState
+        while (true) {
+            // Arredonda para cima: "0 min" pareceria que já acabou.
+            value = ((end - System.currentTimeMillis() + 59_999) / 60_000).toInt().coerceAtLeast(1)
+            delay(5_000)
+        }
+    }
+    Box {
+        val label = when {
+            sleep == null -> stringResource(R.string.sleep_title)
+            sleep?.endsAt == null -> stringResource(R.string.sleep_at_end)
+            else -> stringResource(R.string.sleep_left, left)
+        }
+        Choice(label, sleep != null, { open = true }, icon = Icons.Rounded.Bedtime)
+        DropdownMenu(open, onDismissRequest = { open = false }) {
+            SLEEP_MINUTES.forEach { minutes ->
+                MenuItem(Icons.Rounded.Bedtime, pluralStringResource(R.plurals.minutes, minutes, minutes)) {
+                    open = false
+                    PlayerController.sleepIn(minutes)
+                }
+            }
+            MenuItem(Icons.Rounded.MusicNote, R.string.sleep_track) { open = false; PlayerController.sleepAfterTrack() }
+            if (sleep != null) {
+                MenuItem(Icons.Rounded.Close, R.string.sleep_cancel) { open = false; PlayerController.cancelSleep() }
+            }
         }
     }
 }
@@ -501,11 +581,16 @@ private fun QueueList(modifier: Modifier) {
 
 @Composable
 private fun QueueRow(track: TrackEntity, onClick: () -> Unit, onRemove: (() -> Unit)?) {
+    var menuOpen by remember { mutableStateOf(false) }
     Row(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Lumen.dimens.radiusSm))
-            .clickable(onClick = onClick)
+            .combinedClickable(
+                onLongClickLabel = stringResource(R.string.action_more),
+                onLongClick = { menuOpen = true },
+                onClick = onClick,
+            )
             .heightIn(min = 54.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -515,6 +600,7 @@ private fun QueueRow(track: TrackEntity, onClick: () -> Unit, onRemove: (() -> U
             Text(track.title, style = LumenText.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(track.artist, style = LumenText.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
+        Box { TrackMenu(track, menuOpen) { menuOpen = false } }
         if (onRemove != null) {
             IconAction(Icons.Rounded.Close, stringResource(R.string.queue_remove_from), iconSize = 20.dp, onClick = onRemove)
         }
