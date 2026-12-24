@@ -136,12 +136,11 @@ fun RemoteScreen(onBack: () -> Unit, open: (String) -> Unit) = SettingsPage(stri
         Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Lumen.colors.accent) }
         return@SettingsPage
     }
-    if (p != null) Text(stringResource(p.text), style = LumenText.small.copy(color = Lumen.colors.danger))
-    RemotePlayer(s, readAt, ::send)
+    RemotePlayer(s, readAt, ::send, p?.let { stringResource(it.text) })
 }
 
 @Composable
-internal fun RemotePlayer(s: RemoteStateDto, readAt: Long, send: (String, JsonObjectBuilder.() -> Unit) -> Any) {
+internal fun RemotePlayer(s: RemoteStateDto, readAt: Long, send: (String, JsonObjectBuilder.() -> Unit) -> Any, problem: String? = null) {
     val c = Lumen.colors
     val song = s.current
     if (song == null) {
@@ -204,6 +203,8 @@ internal fun RemotePlayer(s: RemoteStateDto, readAt: Long, send: (String, JsonOb
         Icon(Icons.AutoMirrored.Rounded.VolumeUp, null, tint = c.muted)
         Box(Modifier.weight(1f)) { Dragged(s.volume, stringResource(R.string.remote_volume)) { send("volume") { put("volume", it) } } }
     }
+    // Abaixo dos botões: um tropeço da rede não pode tirá-los de baixo do dedo.
+    if (problem != null) Text(problem, style = LumenText.small.copy(color = c.danger))
     if (s.next.isNotEmpty()) {
         SectionTitle(stringResource(R.string.queue_up_next))
         LumenCard {

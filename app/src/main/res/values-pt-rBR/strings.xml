@@ -40,7 +40,7 @@
     <string name="greeting_morning_2">Bom dia. Café na mão, música no ar.</string>
     <string name="greeting_morning_3">Bom dia! Que a primeira faixa dê o tom.</string>
     <string name="greeting_night_1">Já é quase madrugada, hein…</string>
-    <string name="greeting_night_2">Boa noite — ou já é quase madrugada?</string>
+    <string name="greeting_night_2">Boa noite! Ou já é quase madrugada?</string>
     <string name="greeting_night_3">Tá tarde, mas a próxima faixa ainda cabe.</string>
     <string name="home_download">Baixar</string>
     <string name="home_download_first">Baixar músicas</string>
@@ -157,7 +157,7 @@
         <item quantity="other">%d downloads finalizados</item>
     </plurals>
     <string name="downloads_queue">Fila e histórico</string>
-    <string name="err_403">Acesso negado (403). O yt-dlp foi atualizado automaticamente — tente de novo. Se persistir, aguarde alguns minutos.</string>
+    <string name="err_403">O site recusou o download (403). O app já se atualizou: tente de novo. Se continuar, espere alguns minutos.</string>
     <string name="err_404">Conteúdo não encontrado (404).</string>
     <string name="err_age">Conteúdo com restrição de idade (requer login/cookies).</string>
     <string name="err_format">Formato/resolução indisponível para este vídeo.</string>
@@ -165,7 +165,7 @@
     <string name="err_network">Falha de conexão. Verifique sua internet.</string>
     <string name="err_bot">O YouTube pediu para confirmar que não é um robô. Espere um pouco e tente de novo, ou use outra rede.</string>
     <string name="err_private">Vídeo privado ou que exige login.</string>
-    <string name="err_spotify">Link do Spotify: o áudio é buscado no YouTube — acompanhe pela fila.</string>
+    <string name="err_spotify">Link do Spotify: o áudio vem do YouTube. Acompanhe pela fila.</string>
     <string name="err_unavailable">Vídeo indisponível.</string>
     <string name="err_unsupported">Link não suportado.</string>
     <string name="error_invalid_url">Link inválido</string>
@@ -206,8 +206,8 @@
     <string name="status_processing">Processando…</string>
     <string name="status_queued">Na fila</string>
     <string name="status_running">Baixando…</string>
-    <string name="ytdlp_init_failed_body">Links do YouTube seguem funcionando pelo NewPipe, mas MP3/Opus, melhor qualidade, 720p, legendas e playlists precisam do yt-dlp.</string>
-    <string name="ytdlp_init_failed_title">O yt-dlp não iniciou</string>
+    <string name="ytdlp_init_failed_body">O yt-dlp não abriu. Links do YouTube ainda funcionam, mas sem MP3, Opus, melhor qualidade, 720p, legendas e playlists.</string>
+    <string name="ytdlp_init_failed_title">Parte dos downloads está indisponível</string>
     <string name="ytdlp_update_failed">Falha ao atualizar o yt-dlp</string>
     <string name="ytdlp_updated">yt-dlp atualizado</string>
 
@@ -266,7 +266,7 @@
     <string name="settings_appearance">Aparência</string>
     <string name="settings_compact">Espaçamento compacto</string>
     <string name="settings_downloads">Downloads</string>
-    <string name="settings_engine">Motor de extração</string>
+    <string name="settings_engine">Programa de download</string>
     <string name="settings_high_contrast">Alto contraste</string>
     <string name="settings_high_contrast_hint">Fundo e texto nos extremos e bordas mais grossas.</string>
     <string name="settings_language">Idioma</string>
@@ -325,14 +325,14 @@
     <string name="help_edit_body">Toque e segure a música (ou no “⋮”) e escolha Editar música. Dá para trocar nome, artista e capa. Vale para o Volumen deste celular: o arquivo e o computador não mudam, e a sincronização não desfaz o que você editou.</string>
     <string name="help_edit_title">Editar música e capa</string>
     <string name="help_convert_title">Conversor</string>
-    <string name="help_engines_body">O NewPipe dá conta dos sites principais sem peso extra. Quando o site não é coberto, ou quando o formato exige junção ou conversão, o yt-dlp assume — ele vem com o próprio Python e ffmpeg.</string>
-    <string name="help_engines_title">Motores</string>
+    <string name="help_engines_body">O NewPipe baixa dos sites principais e é mais leve. Para outros sites, ou quando é preciso juntar ou converter o arquivo, entra o yt-dlp. No automático, o app escolhe.</string>
+    <string name="help_engines_title">Programas de download</string>
     <string name="help_license">Licença AGPL-3.0</string>
     <string name="help_music_body">Todo áudio baixado entra na biblioteca com capa, artista e título. Toque e segure uma música para curtir, pôr na fila ou em playlists. Links de playlist do YouTube e do Spotify podem ser importados: você confere a lista antes de baixar.</string>
     <string name="help_music_title">Sua música</string>
     <string name="help_rename_body">É este app. O nome, o símbolo e as cores mudaram para Volumen. Seus arquivos, histórico e ajustes continuam iguais.</string>
     <string name="help_rename_title">Cadê o Lumen Stream?</string>
-    <string name="help_spotify_body">O Spotify é protegido por DRM, então nada é baixado de lá. O app lê os metadados públicos e busca a mesma faixa no YouTube.</string>
+    <string name="help_spotify_body">O Spotify não permite baixar as músicas. O app lê o nome e o artista no link e busca a mesma faixa no YouTube.</string>
     <string name="help_spotify_title">Links do Spotify</string>
     <string name="help_storage_body">Por padrão, em Filmes e Música do aparelho, visíveis para qualquer galeria ou player. Em Ajustes dá para escolher outra pasta.</string>
     <string name="help_storage_title">Onde os arquivos ficam</string>
@@ -634,7 +634,6 @@
     <string name="care_lyrics">Sem letra</string>
     <string name="care_lyrics_hint">O app procura e guarda as que achar.</string>
     <string name="care_repair_hint">Arquivos que sumiram ou músicas repetidas.</string>
-    <string name="care_view">Ver</string>
     <string name="care_fill">Completar</string>
     <string name="care_review">Conferir</string>
     <string name="care_stop">Parar</string>

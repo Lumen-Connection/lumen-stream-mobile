@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import com.lumenconnection.stream.library.Smart
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Lyrics
@@ -83,6 +84,24 @@ object News {
 
     /** Da mais nova para a mais antiga. */
     val releases = listOf(
+        Release(
+            "2.7.1",
+            main = listOf(
+                Item(
+                    Icons.Rounded.Checklist,
+                    Text("Pendências num toque", "To fix in one tap"),
+                    Text(
+                        "Toque em qualquer ponto do cartão para abrir a lista. Os cartões também não mudam mais de lugar enquanto a tela carrega.",
+                        "Tap anywhere on a card to open its list. Cards also stay put while the screen loads.",
+                    ),
+                    Routes.CARE,
+                ),
+            ),
+            more = listOf(
+                Text("Avisos e ajuda com palavras mais simples.", "Notices and help in plainer words."),
+                Text("No controle do computador, um aviso de rede não tira os botões do lugar.", "When controlling the computer, a network notice no longer moves the buttons."),
+            ),
+        ),
         Release(
             "2.7.0",
             main = listOf(

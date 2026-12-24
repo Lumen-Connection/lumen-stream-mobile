@@ -41,7 +41,7 @@
     <string name="greeting_morning_2">Good morning. Coffee in hand, music in the air.</string>
     <string name="greeting_morning_3">Good morning! Let the first track set the mood.</string>
     <string name="greeting_night_1">It\'s almost late-night o\'clock…</string>
-    <string name="greeting_night_2">Good evening — or is it already late?</string>
+    <string name="greeting_night_2">Good evening! Or is it already late?</string>
     <string name="greeting_night_3">It\'s late, but there\'s room for one more track.</string>
     <string name="home_download">Download</string>
     <string name="home_download_first">Download music</string>
@@ -158,7 +158,7 @@
         <item quantity="other">%d downloads finished</item>
     </plurals>
     <string name="downloads_queue">Queue and history</string>
-    <string name="err_403">Access denied (403). yt-dlp was updated automatically — try again. If it persists, wait a few minutes.</string>
+    <string name="err_403">The site refused the download (403). The app has updated itself: try again. If it keeps failing, wait a few minutes.</string>
     <string name="err_404">Content not found (404).</string>
     <string name="err_age">Age-restricted content (requires login/cookies).</string>
     <string name="err_format">Format/resolution not available for this video.</string>
@@ -166,7 +166,7 @@
     <string name="err_network">Connection failed. Check your internet.</string>
     <string name="err_bot">YouTube asked to confirm you are not a robot. Wait a while and try again, or use another network.</string>
     <string name="err_private">Private video, or one that requires signing in.</string>
-    <string name="err_spotify">Spotify link: the audio is looked up on YouTube — check the queue.</string>
+    <string name="err_spotify">Spotify link: the audio comes from YouTube. Follow it in the queue.</string>
     <string name="err_unavailable">Video unavailable.</string>
     <string name="err_unsupported">Link not supported.</string>
     <string name="error_invalid_url">Invalid link</string>
@@ -207,8 +207,8 @@
     <string name="status_processing">Processing…</string>
     <string name="status_queued">Queued</string>
     <string name="status_running">Downloading…</string>
-    <string name="ytdlp_init_failed_body">YouTube links still work through NewPipe, but MP3/Opus, best quality, 720p, subtitles and playlists need yt-dlp.</string>
-    <string name="ytdlp_init_failed_title">yt-dlp failed to start</string>
+    <string name="ytdlp_init_failed_body">yt-dlp did not open. YouTube links still work, but without MP3, Opus, best quality, 720p, subtitles and playlists.</string>
+    <string name="ytdlp_init_failed_title">Some downloads are unavailable</string>
     <string name="ytdlp_update_failed">yt-dlp update failed</string>
     <string name="ytdlp_updated">yt-dlp updated</string>
 
@@ -269,7 +269,7 @@
     <string name="settings_appearance">Appearance</string>
     <string name="settings_compact">Compact spacing</string>
     <string name="settings_downloads">Downloads</string>
-    <string name="settings_engine">Extraction engine</string>
+    <string name="settings_engine">Download program</string>
     <string name="settings_high_contrast">High contrast</string>
     <string name="settings_high_contrast_hint">Background and text at the extremes, with thicker borders.</string>
     <string name="settings_language">Language</string>
@@ -328,14 +328,14 @@
     <string name="help_edit_body">Long-press the song (or tap “⋮”) and choose Edit song. You can change the name, artist and cover. It applies to Volumen on this phone: the file and the computer don\'t change, and syncing won\'t undo your edit.</string>
     <string name="help_edit_title">Edit song and cover</string>
     <string name="help_convert_title">Converter</string>
-    <string name="help_engines_body">NewPipe handles the main sites without extra weight. When a site is not covered, or when the format needs merging or conversion, yt-dlp takes over — it ships with its own Python and ffmpeg.</string>
-    <string name="help_engines_title">Engines</string>
+    <string name="help_engines_body">NewPipe downloads from the main sites and is lighter. For other sites, or when the file needs merging or converting, yt-dlp steps in. On automatic, the app chooses.</string>
+    <string name="help_engines_title">Download programs</string>
     <string name="help_license">AGPL-3.0 license</string>
     <string name="help_music_body">Every audio download goes into your library with cover, artist and title. Press and hold a song to like it, queue it or add it to playlists. YouTube and Spotify playlist links can be imported: you check the list before anything downloads.</string>
     <string name="help_music_title">Your music</string>
     <string name="help_rename_body">It is this app. The name, symbol and colours changed to Volumen. Your files, history and settings are the same.</string>
     <string name="help_rename_title">Where did Lumen Stream go?</string>
-    <string name="help_spotify_body">Spotify is DRM-protected, so nothing is downloaded from it. The app reads the public metadata and finds the same track on YouTube.</string>
+    <string name="help_spotify_body">Spotify does not allow downloading its songs. The app reads the title and artist from the link and finds the same track on YouTube.</string>
     <string name="help_spotify_title">Spotify links</string>
     <string name="help_storage_body">By default, in Movies and Music on your device, visible to any gallery or player. You can pick another folder in Settings.</string>
     <string name="help_storage_title">Where files land</string>
@@ -637,7 +637,6 @@
     <string name="care_lyrics">No lyrics</string>
     <string name="care_lyrics_hint">The app looks for them and keeps what it finds.</string>
     <string name="care_repair_hint">Files that are gone or songs that show twice.</string>
-    <string name="care_view">View</string>
     <string name="care_fill">Fill in</string>
     <string name="care_review">Review</string>
     <string name="care_stop">Stop</string>
