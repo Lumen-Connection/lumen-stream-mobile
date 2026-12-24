@@ -6,6 +6,7 @@ import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -19,6 +20,12 @@ class SyncUnauthorizedException : IOException("token revogado")
 
 /** Versões de protocolo incompatíveis entre celular e desktop. */
 class SyncProtocolMismatchException : IOException("protocolo incompatível")
+
+/** O controle pelo celular está desligado no computador. */
+class RemoteOffException : IOException("controle desligado")
+
+/** O computador tem uma versão sem controle remoto. */
+class RemoteOldException : IOException("sem controle remoto")
 
 /** O que desceu, para reconhecer depois se o arquivo mudou no computador. */
 data class FileStamp(val size: Long, val mtime: Long)
@@ -98,6 +105,46 @@ class SyncApi(private val host: String, private val port: Int, private val token
             checkStatus(response)
             json.decodeFromString(response.body.string())
         }
+    }
+
+    /** Som, letras, créditos e histórico. Nulo num computador que ainda não os oferece. */
+    suspend fun extras(rev: String): ExtrasDto? = withContext(Dispatchers.IO) {
+        val request = Request.Builder().url(url("/v1/extras")).withToken().header("X-Lumen-Rev", rev).build()
+        client.newCall(request).execute().use { response ->
+            if (response.code == 400 || response.code == 404) return@withContext null
+            checkStatus(response)
+            json.decodeFromString<ExtrasDto>(response.body.string())
+        }
+    }
+
+    // --- Controle remoto ---
+
+    suspend fun player(): RemoteStateDto = withContext(Dispatchers.IO) {
+        remote.newCall(Request.Builder().url(url("/v1/player")).withToken().build()).execute().use { response ->
+            checkRemote(response)
+            json.decodeFromString<RemoteStateDto>(response.body.string())
+        }
+    }
+
+    suspend fun command(command: JsonObject): Unit = withContext(Dispatchers.IO) {
+        val body = command.toString().toRequestBody("application/json".toMediaType())
+        remote.newCall(Request.Builder().url(url("/v1/player")).withToken().post(body).build()).execute().use(::checkRemote)
+    }
+
+    /** Capa de uma faixa do computador; nulo se ela não tem. */
+    suspend fun trackCover(trackId: Long): ByteArray? = withContext(Dispatchers.IO) {
+        remote.newCall(Request.Builder().url(url("/v1/tracks/$trackId/cover")).withToken().build()).execute().use { response ->
+            if (response.isSuccessful) response.body.bytes() else null
+        }
+    }
+
+    /** Um controle que demora não serve: melhor dizer logo que o computador sumiu. */
+    private val remote by lazy { client.newBuilder().connectTimeout(3, TimeUnit.SECONDS).readTimeout(5, TimeUnit.SECONDS).build() }
+
+    private fun checkRemote(response: Response) {
+        if (response.code == 403) throw RemoteOffException()
+        if (response.code == 400 || response.code == 404) throw RemoteOldException()
+        checkStatus(response)
     }
 
     /**

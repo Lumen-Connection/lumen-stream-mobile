@@ -1,5 +1,10 @@
 package com.lumenconnection.stream.ui
 
+import com.lumenconnection.stream.ui.screens.RemoteScreen
+import com.lumenconnection.stream.ui.screens.RecapScreen
+import com.lumenconnection.stream.ui.screens.GapScreen
+import com.lumenconnection.stream.ui.screens.Gap
+import com.lumenconnection.stream.ui.screens.CareScreen
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -118,6 +123,10 @@ object Routes {
     const val SYNC = "sync"
     const val HELP = "help"
     const val REPAIR = "repair"
+    const val CARE = "care"
+    const val GAP = "care/{name}"
+    const val RECAP = "recap"
+    const val REMOTE = "remote"
     const val ARTIST = "artist/{name}"
     const val AUTO = "auto/{name}"
     const val RULES = "rules/{id}"
@@ -130,6 +139,7 @@ object Routes {
     fun playlist(id: Long) = "playlist/$id"
     fun artist(name: String) = "artist/${Uri.encode(name)}"
     fun auto(list: Smart) = "auto/${list.name}"
+    fun care(gap: Gap) = "care/${gap.name}"
     fun rules(id: Long) = "rules/$id"
     fun editRules(id: Long) = "rules/$id/edit"
     fun video(id: Long) = "video/$id"
@@ -277,10 +287,16 @@ private fun Screens(nav: NavHostController, sharedUrl: String?, onSharedUrlConsu
         composable(Routes.SETTINGS) { SettingsScreen(back, nav::open) }
         composable(Routes.APPEARANCE) { AppearanceScreen(back) }
         composable(Routes.SOUND) { SoundScreen(back) }
-        composable(Routes.SYNC) { SyncScreen(back) }
+        composable(Routes.SYNC) { SyncScreen(back, nav::open) }
         composable(Routes.LIKED) { LikedScreen(back) }
         composable(Routes.HELP) { HelpScreen(back) }
         composable(Routes.REPAIR) { RepairScreen(back) }
+        composable(Routes.CARE) { CareScreen(back, nav::open) }
+        composable(Routes.GAP) { entry ->
+            GapScreen(Gap.entries.first { it.name == entry.arguments?.getString("name") }, back)
+        }
+        composable(Routes.RECAP) { RecapScreen(back) }
+        composable(Routes.REMOTE) { RemoteScreen(back, nav::open) }
         composable(Routes.ARTIST) { ArtistScreen(it.arguments?.getString("name").orEmpty(), back) }
         composable(Routes.AUTO) { entry ->
             AutoScreen(Smart.entries.first { it.name == entry.arguments?.getString("name") }, back)

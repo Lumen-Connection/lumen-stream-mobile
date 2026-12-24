@@ -3,11 +3,16 @@ package com.lumenconnection.stream.sync
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import androidx.room.withTransaction
 import com.lumenconnection.stream.config.DesktopPlayback
 import com.lumenconnection.stream.media.AudioTags
 import com.lumenconnection.stream.media.CoverStore
 import com.lumenconnection.stream.Graph
+import com.lumenconnection.stream.library.CreditsEntity
 import com.lumenconnection.stream.library.DownloadState
+import com.lumenconnection.stream.library.LyricsEntity
+import com.lumenconnection.stream.library.PlayEntity
+import com.lumenconnection.stream.library.SongFactsEntity
 import com.lumenconnection.stream.library.Origin
 import com.lumenconnection.stream.library.PlaylistEntity
 import com.lumenconnection.stream.library.PlaylistTrackEntity
@@ -23,6 +28,8 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
@@ -145,6 +152,7 @@ object SyncEngine {
             _state.value = State.Pulling
             val snapshot = api.library()
             files.withLock { applySnapshot(context, snapshot) }
+            pullExtras(api)
 
             // Guarda onde o desktop parou, para oferecer "continuar de onde
             // parou no PC". Só o estado desce — o celular nunca manda o seu.
@@ -270,6 +278,7 @@ object SyncEngine {
                                 sortMode = sortMode,
                                 createdAt = dto.createdAt,
                                 origin = Origin.SYNC,
+                                folder = dto.folder.orEmpty(),
                             )
                         )
                     }.onFailure { Log.w(TAG, "playlist ${dto.name} não pôde ser inserida", it) }
@@ -280,6 +289,7 @@ object SyncEngine {
                             coverColor1 = dto.coverColor1,
                             coverColor2 = dto.coverColor2,
                             sortMode = sortMode,
+                            folder = if (existing.folderEdit) existing.folder else dto.folder ?: existing.folder,
                         )
                     )
                 }
@@ -379,6 +389,74 @@ object SyncEngine {
                 }
             )
         }
+
+    // --- Som, letras, créditos e histórico ---
+
+    /** É um complemento: se falhar, a biblioteca já chegou e a próxima vez tenta de novo. */
+    private suspend fun pullExtras(api: SyncApi) = withContext(Dispatchers.IO) {
+        val settings = Graph.settings
+        // Uma música recriada aqui perdeu o que se sabia dela: pede tudo outra vez.
+        val rev = if (Graph.db.knowledgeDao().withoutFacts() == 0) settings.extrasRev() else ""
+        try {
+            val extras = api.extras(rev) ?: return@withContext
+            if (extras.unchanged) return@withContext
+            Graph.db.withTransaction { applyExtras(extras) }
+            settings.setExtrasRev(extras.rev)
+        } catch (e: SyncUnauthorizedException) {
+            throw e
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "os dados a mais não vieram", e)
+        }
+    }
+
+    private suspend fun applyExtras(extras: ExtrasDto) {
+        val tracks = Graph.db.trackDao()
+        val dao = Graph.db.knowledgeDao()
+        val local = tracks.allSynced().filter { it.remoteId != null }.associateBy { it.remoteId }
+        val before = dao.facts().associateBy { it.trackId }
+
+        dao.saveFacts(extras.facts.mapNotNull { f ->
+            val track = local[f.trackId] ?: return@mapNotNull null
+            // Segue o computador enquanto a pessoa não escreveu outra coisa aqui.
+            val was = before[track.id]
+            fun text(now: String, old: String?, new: String) = if (now.isBlank() || now == old) new.ifBlank { now } else now
+            val filled = track.copy(
+                album = text(track.album, was?.album, f.album),
+                genre = text(track.genre, was?.genre, f.genre),
+                year = if ((track.year <= 0 || track.year == was?.year) && f.year > 0) f.year else track.year,
+            )
+            if (filled != track) tracks.update(filled)
+            SongFactsEntity(
+                trackId = track.id, bpm = f.bpm, songKey = f.key, energy = f.energy, startMs = f.startMs, endMs = f.endMs,
+                cutoffHz = f.cutoffHz, measured = f.measured, codec = f.codec, kbps = f.kbps, sampleRate = f.sampleRate,
+                bits = f.bits, trackNo = f.trackNo, discNo = f.discNo, album = f.album, genre = f.genre, year = f.year,
+            )
+        })
+
+        val lyrics = dao.allLyrics().associateBy { it.trackId }
+        val sent = extras.lyrics.associateBy { it.trackId }
+        for ((remoteId, track) in local) {
+            val old = lyrics[track.id] ?: LyricsEntity(track.id)
+            val new = sent[remoteId]
+            val next = old.copy(
+                body = new?.body ?: if (old.origin == LyricsEntity.PC) "" else old.body,
+                origin = if (new != null) LyricsEntity.PC else if (old.origin == LyricsEntity.PC) "" else old.origin,
+                translation = if (old.ownTranslation) old.translation else new?.translation.orEmpty(),
+            )
+            if (next != old) dao.saveLyrics(next)
+        }
+        extras.credits.forEach { c ->
+            local[c.trackId]?.let { dao.saveCredits(CreditsEntity(it.id, Json.encodeToString(c.list))) }
+        }
+        dao.replacePcPlays(extras.plays.orEmpty().map {
+            PlayEntity(
+                trackId = local[it.trackId]?.id ?: 0, title = it.title, artist = it.artist, album = it.album,
+                at = it.at, ms = it.ms, plays = it.plays, fromPc = true,
+            )
+        })
+    }
 
     // --- Capas ---
 

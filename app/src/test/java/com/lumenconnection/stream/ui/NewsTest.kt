@@ -28,7 +28,7 @@ class NewsTest {
         assertEquals("instalação nova", emptyList<String>(), shown("", "2.6.0", fresh = true))
         assertEquals("já viu", emptyList<String>(), shown("2.6.0", "2.6.0"))
         assertEquals("só a correção", listOf("2.6.1"), shown("2.6.0", "2.6.1"))
-        assertEquals("pulou versões", listOf("2.6.1", "2.6.0"), shown("2.4.0", "2.10.0"))
+        assertEquals("pulou versões", listOf("2.7.0", "2.6.1", "2.6.0"), shown("2.4.0", "2.10.0"))
         assertEquals("voltou para uma antiga", emptyList<String>(), shown("2.6.0", "2.4.0"))
     }
 }

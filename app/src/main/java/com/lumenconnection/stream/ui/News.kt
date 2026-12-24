@@ -19,6 +19,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import com.lumenconnection.stream.library.Smart
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Lyrics
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.CloudDownload
@@ -77,6 +83,65 @@ object News {
 
     /** Da mais nova para a mais antiga. */
     val releases = listOf(
+        Release(
+            "2.7.0",
+            main = listOf(
+                Item(
+                    Icons.Rounded.Lyrics,
+                    Text("Letras que acompanham a música", "Lyrics that follow the song"),
+                    Text(
+                        "No player, toque em Letra. Toque num verso para ir até ele, cole a tradução e compartilhe um trecho como imagem.",
+                        "In the player, tap Lyrics. Tap a verse to jump to it, paste a translation and share a line as a picture.",
+                    ),
+                ),
+                Item(
+                    Icons.Rounded.Computer,
+                    Text("O celular controla o computador", "Your phone controls the computer"),
+                    Text(
+                        "Toque, pause, mude o volume e escolha a próxima música do computador, pela rede de casa.",
+                        "Play, pause, change the volume and pick the computer's next song, over your home network.",
+                    ),
+                    Routes.REMOTE,
+                ),
+                Item(
+                    Icons.Rounded.Tune,
+                    Text("Rádio por humor", "Mood radio"),
+                    Text(
+                        "Calma, foco, alegre ou treino: o app monta a fila pelo som das músicas, medido no computador.",
+                        "Calm, focus, happy or workout: the app builds the queue from how songs sound, measured on your computer.",
+                    ),
+                    Routes.HOME,
+                ),
+                Item(
+                    Icons.Rounded.AutoAwesome,
+                    Text("Sua semana", "Your week"),
+                    Text(
+                        "Toda segunda, uma lista nova com o que você ama, o que esqueceu e o que ainda não ouviu.",
+                        "Every Monday, a new list with what you love, what you forgot and what you have yet to hear.",
+                    ),
+                    Routes.auto(Smart.Week),
+                ),
+                Item(
+                    Icons.Rounded.History,
+                    Text("Retrospectiva e máquina do tempo", "Recap and time machine"),
+                    Text(
+                        "Veja o que mais ouviu em cada mês, compartilhe como cartaz de festival e volte a tocar uma época.",
+                        "See what you played most each month, share it as a festival poster and play a time in your life again.",
+                    ),
+                    Routes.RECAP,
+                ),
+            ),
+            more = listOf(
+                Text("Busca por um trecho da letra.", "Search by a line from the lyrics."),
+                Text("Caminho entre duas músicas, mudando aos poucos.", "A path between two songs that changes little by little."),
+                Text("Playlists ordenadas por ritmo e tom.", "Playlists sorted by tempo and key."),
+                Text("Pastas para organizar as playlists.", "Folders to organise your playlists."),
+                Text("Pendências: capas, letras e dados que faltam, com busca opcional na internet e desfazer.", "To fix: missing covers, lyrics and details, with optional online search and undo."),
+                Text("Ficha da música: créditos, ritmo, tom e qualidade real do arquivo.", "Song details: credits, tempo, key and the file's real quality."),
+                Text("Pular silêncios entre as músicas.", "Skip silences between songs."),
+                Text("O aleatório evita o que tocou há pouco e separa músicas do mesmo artista.", "Shuffle avoids what just played and keeps songs by the same artist apart."),
+            ),
+        ),
         Release(
             "2.6.1",
             main = listOf(

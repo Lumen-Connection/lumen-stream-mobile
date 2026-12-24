@@ -80,6 +80,8 @@ fun SoundScreen(onBack: () -> Unit) {
         scope.launch { Graph.settings.setSound(next) }
     }
 
+    val trim by Graph.settings.trimSilence.collectAsStateWithLifecycle(false)
+    val fresh by Graph.settings.freshShuffle.collectAsStateWithLifecycle(true)
     SettingsPage(stringResource(R.string.sound_title), onBack) {
         LumenCard {
             SwitchRow(
@@ -109,6 +111,14 @@ fun SoundScreen(onBack: () -> Unit) {
             if (draft.eqOn) {
                 Presets(draft, ::commit)
                 EqGraph(draft.gains, { i, db -> preview(draft.withBand(i, db)) }, { commit(draft) })
+            }
+        }
+        LumenCard {
+            SwitchRow(stringResource(R.string.sound_trim), trim, stringResource(R.string.sound_trim_hint)) {
+                scope.launch { Graph.settings.setTrimSilence(it) }
+            }
+            SwitchRow(stringResource(R.string.sound_fresh), fresh, stringResource(R.string.sound_fresh_hint)) {
+                scope.launch { Graph.settings.setFreshShuffle(it) }
             }
         }
     }

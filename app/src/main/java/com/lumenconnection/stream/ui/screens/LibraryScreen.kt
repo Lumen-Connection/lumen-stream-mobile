@@ -1,5 +1,18 @@
 package com.lumenconnection.stream.ui.screens
 
+import kotlinx.coroutines.withContext
+import com.lumenconnection.stream.util.TextUtils
+import com.lumenconnection.stream.ui.Notices
+import com.lumenconnection.stream.library.Mixer
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.material.icons.rounded.GraphicEq
+import androidx.compose.material.icons.rounded.ExpandMore
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.Folder
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
+import android.content.res.Resources
 import android.util.Log
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -364,6 +377,8 @@ private fun PlaylistsSection(open: (String) -> Unit, onCreate: () -> Unit) {
     val loaded by remember { Graph.db.playlistDao().observeAllByName() }.collectAsStateWithLifecycle(null)
     val tiles by rememberTiles()
     val playlists = loaded ?: return
+    val folders = remember(playlists) { playlists.groupBy { it.folder }.toSortedMap(compareBy({ it.isEmpty() }, { TextUtils.normalized(it) }, { it })) }
+    var closed by rememberSaveable { mutableStateOf(listOf<String>()) }
     if (playlists.isEmpty()) Column(Modifier.verticalScroll(rememberScrollState())) {
         AutoRow(open, create = true)
         EmptyState(
@@ -371,17 +386,79 @@ private fun PlaylistsSection(open: (String) -> Unit, onCreate: () -> Unit) {
             stringResource(R.string.playlist_none_yet),
             stringResource(R.string.playlist_none_hint),
         ) { LumenButton(stringResource(R.string.playlist_new), onCreate, icon = Icons.Rounded.Add) }
-    } else     LazyVerticalGrid(
+    } else LazyVerticalGrid(
         GridCells.Adaptive(minSize = 150.dp),
         contentPadding = PaddingValues(Lumen.dimens.margin),
         horizontalArrangement = Arrangement.spacedBy(14.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) { AutoRow(open, margin = 0.dp, create = true) }
-        items(playlists, key = { it.id }) { playlist ->
-            PlaylistCard(playlist, tiles[playlist.id].orEmpty()) { open(Routes.playlist(playlist.id)) }
+        folders.forEach { (folder, inside) ->
+            // Sem nenhuma pasta criada, a tela continua como sempre foi.
+            if (folders.size > 1 || folder.isNotEmpty()) item(key = "f$folder", span = { GridItemSpan(maxLineSpan) }) {
+                FolderHeader(folder, inside.size, folder !in closed) { closed = if (folder in closed) closed - folder else closed + folder }
+            }
+            if (folder !in closed) items(inside, key = { it.id }) { playlist ->
+                PlaylistCard(playlist, tiles[playlist.id].orEmpty()) { open(Routes.playlist(playlist.id)) }
+            }
         }
     }
+}
+
+@Composable
+private fun FolderHeader(folder: String, count: Int, open: Boolean, onToggle: () -> Unit) {
+    val name = folder.ifEmpty { stringResource(R.string.folder_other) }
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(Lumen.dimens.radiusSm))
+            .clickable(onClickLabel = stringResource(if (open) R.string.folder_close else R.string.folder_open, name), onClick = onToggle)
+            .heightIn(min = 48.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Icon(Icons.Rounded.Folder, null, tint = Lumen.colors.accentText)
+        Text(name, style = LumenText.section, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+        Text("$count", style = LumenText.small)
+        Icon(if (open) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore, null, tint = Lumen.colors.muted)
+    }
+}
+
+/** Escolher uma pasta que já existe ou escrever o nome de uma nova. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+internal fun FolderDialog(playlist: PlaylistEntity, onDismiss: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val all by remember { Graph.db.playlistDao().observeAllByName() }.collectAsStateWithLifecycle(emptyList())
+    var name by remember { mutableStateOf(playlist.folder) }
+    LumenDialog(
+        title = stringResource(R.string.folder_move),
+        confirm = stringResource(R.string.action_save),
+        cancel = true,
+        scroll = true,
+        onConfirm = {
+            scope.launch {
+                Graph.db.playlistDao().setFolder(playlist.id, name.trim())
+                onDismiss()
+            }
+        },
+        onDismiss = onDismiss,
+    ) {
+        LumenTextField(name, { name = it }, stringResource(R.string.folder_name))
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Choice(stringResource(R.string.action_folder_none), name.isBlank(), { name = "" })
+            all.map { it.folder }.filter { it.isNotEmpty() }.distinct().forEach { f -> Choice(f, name.trim() == f, { name = f }) }
+        }
+    }
+}
+
+/** Troca a ordem da playlist para que cada música combine com a seguinte. */
+private suspend fun sortByRhythm(resources: Resources, playlist: PlaylistEntity) {
+    val ids = Graph.db.playlistTrackDao().orderedTrackIds(playlist.id)
+    val facts = Graph.db.knowledgeDao().facts().associateBy { it.trackId }
+    if (ids.count { (facts[it]?.bpm ?: 0) > 0 } < 2) return Notices.show(resources.getString(R.string.rhythm_none))
+    val undo = Graph.library.reorder(playlist.id, withContext(Dispatchers.Default) { Mixer.order(ids, facts) })
+    Notices.show(resources.getString(if (playlist.remoteId != null) R.string.rhythm_done_sync else R.string.rhythm_done)) { undo() }
 }
 
 @Composable
@@ -411,6 +488,8 @@ private fun PlaylistCard(playlist: PlaylistEntity, tiles: List<PlaylistTile>, on
 @Composable
 fun PlaylistMenu(playlist: PlaylistEntity, expanded: Boolean, onDismiss: () -> Unit, onDeleted: () -> Unit = {}) {
     val scope = rememberCoroutineScope()
+    val resources = LocalResources.current
+    var moving by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
     var linking by remember { mutableStateOf(false) }
@@ -427,9 +506,12 @@ fun PlaylistMenu(playlist: PlaylistEntity, expanded: Boolean, onDismiss: () -> U
                 scope.launch { Graph.db.playlistDao().setSource(playlist.id, "", "") }
             }
         }
+        MenuItem(Icons.Rounded.GraphicEq, R.string.rhythm_order) { onDismiss(); scope.launch { sortByRhythm(resources, playlist) } }
+        MenuItem(Icons.Rounded.Folder, R.string.folder_move) { onDismiss(); moving = true }
         MenuItem(Icons.Rounded.SaveAlt, R.string.m3u_export) { onDismiss(); export() }
         MenuItem(Icons.Rounded.Delete, R.string.playlist_delete, danger = true) { onDismiss(); deleting = true }
     }
+    if (moving) FolderDialog(playlist) { moving = false }
     if (linking) LinkDialog({ linking = false }) { linking = false; checking = it }
     checking?.let { LinkNewsDialog(playlist, it) { checking = null } }
     if (editing) {

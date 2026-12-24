@@ -33,6 +33,10 @@ Volumen é o novo nome do **Lumen Stream**. A versão 2.0 também traz para dent
 - Perfil de cada artista, com as participações, e correção de nomes separados por engano
 - Listas automáticas, playlists por regras e playlists que acompanham um link
 - Rádio da música, montada só com a sua biblioteca, e timer para dormir
+- Letras que acompanham a música, com tradução colada por você, busca por trecho e imagem para compartilhar
+- Rádio por humor, caminho entre duas músicas e playlists por ritmo e tom, com o som medido no computador
+- "Sua semana" toda segunda, retrospectiva, máquina do tempo e pastas de playlists
+- Letras do LRCLIB e dados do MusicBrainz, só se você ligar, com aviso do que é enviado
 - Limpeza de títulos, reparo de arquivos que sumiram, músicas repetidas e playlists `.m3u8`
 - Backup de tudo num arquivo só, menos os arquivos das músicas
 
@@ -42,6 +46,7 @@ Volumen é o novo nome do **Lumen Stream**. A versão 2.0 também traz para dent
 **Sincronizar com o computador**
 - Traz playlists, curtidas e as músicas que você escolher, pela sua rede Wi-Fi e com um PIN
 - O que você curte e ouve no celular volta para o computador
+- O celular controla o que toca no computador
 
 **Deixar do seu jeito**
 - 54 temas (37 escuros e 17 claros), 19 cores de destaque, qualquer cor em hexadecimal, ou a cor da capa que está tocando
@@ -96,6 +101,10 @@ Volumen is the new name of **Lumen Stream**. Version 2.0 also brings in [Lumen M
 - A profile for each artist, with features, and fixes for names split by mistake
 - Automatic lists, rule-based playlists and playlists that follow a link
 - Song radio built only from your library, and a sleep timer
+- Lyrics that follow the song, with a translation you paste, search by line and a picture to share
+- Mood radio, a path between two songs and playlists by tempo and key, with the sound measured on your computer
+- "Your week" every Monday, a recap, a time machine and playlist folders
+- Lyrics from LRCLIB and details from MusicBrainz, only if you turn them on, after showing what is sent
 - Title clean-up, repair for missing files, duplicate songs and `.m3u8` playlists
 - Back up everything in a single file, except the song files
 
@@ -105,6 +114,7 @@ Volumen is the new name of **Lumen Stream**. Version 2.0 also brings in [Lumen M
 **Sync with your computer**
 - Brings playlists, likes and the songs you choose over your own Wi-Fi, paired with a PIN
 - What you like and play on the phone goes back to the computer
+- The phone controls what plays on the computer
 
 **Make it yours**
 - 54 themes (37 dark, 17 light), 19 accent colours, any hex colour, or the colour of the current cover

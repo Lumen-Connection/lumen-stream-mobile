@@ -9,6 +9,7 @@ import com.lumenconnection.stream.Graph
 import com.lumenconnection.stream.TestGraph
 import com.lumenconnection.stream.config.PairedServer
 import com.lumenconnection.stream.library.Origin
+import com.lumenconnection.stream.library.SongFactsEntity
 import com.lumenconnection.stream.library.TrackEntity
 import kotlinx.coroutines.runBlocking
 import mockwebserver3.Dispatcher
@@ -187,6 +188,38 @@ class PlayerControllerTest {
         } finally {
             pc.close()
             runBlocking { Graph.settings.clearPairedServer() }
+        }
+
+        // Pular silêncios: sai da primeira no fim do som e entra na segunda já no som.
+        val (first, second) = runBlocking {
+            Graph.settings.setTrimSilence(true)
+            listOf("com fim mudo", "com começo mudo").map { name ->
+                val dao = Graph.db.trackDao()
+                dao.byId(dao.insert(TrackEntity(title = name, artist = name, filePath = wav("$name.wav").absolutePath, durationMs = SECONDS * 1000L)))!!
+            }.also { (a, b) ->
+                Graph.db.knowledgeDao().saveFacts(
+                    listOf(
+                        SongFactsEntity(a.id, bpm = 100, measured = true, endMs = 45_000),
+                        SongFactsEntity(b.id, bpm = 100, measured = true, startMs = 5_000, endMs = SECONDS * 1000L),
+                    )
+                )
+            }
+        }
+        PlayerController.playTrack(first, listOf(first.id, second.id), "Corte")
+        waitFor("carregar a segunda já cortada") {
+            player.mediaItemCount == 2 && player.getMediaItemAt(1).clippingConfiguration.startPositionMs == 5_000L
+        }
+        PlayerController.seek(44_500)
+        waitFor("passar no fim do som") { PlayerController.currentTrack.value?.title == second.title }
+        waitFor("contar a posição do arquivo inteiro") { PlayerController.positionMs.value >= 5_000L }
+        waitFor("e a duração inteira") { PlayerController.durationMs.value == SECONDS * 1000L }
+        PlayerController.seek(20_000)
+        waitFor("saltar para 20 s do arquivo") { PlayerController.positionMs.value in 20_000L..21_000L && player.currentPosition in 15_000L..16_000L }
+
+        // Cada música que tocou entrou no histórico, com o tempo ouvido.
+        waitFor("gravar a escuta") {
+            val plays = runBlocking { Graph.db.knowledgeDao().playsSince(0) }
+            plays.any { it.title == "um #1" && it.plays == 1 && it.ms > 0 } && plays.count { it.title == first.title } == 1
         }
     }
 

@@ -1,5 +1,7 @@
 package com.lumenconnection.stream.ui
 
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.material.icons.rounded.Lyrics
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -216,10 +218,11 @@ fun NowPlaying(onClose: () -> Unit, onSound: () -> Unit) {
     val c = Lumen.colors
     val track = PlayerController.currentTrack.collectAsStateWithLifecycle().value ?: return
     var showQueue by remember { mutableStateOf(false) }
+    var showLyrics by rememberSaveable { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var editing by remember { mutableStateOf(false) }
     val contextName by PlayerController.contextName.collectAsStateWithLifecycle()
-    BackHandler { if (showQueue) showQueue = false else onClose() }
+    BackHandler { if (showQueue) showQueue = false else if (showLyrics) showLyrics = false else onClose() }
 
     if (editing) EditTrackDialog(track) { editing = false }
 
@@ -260,16 +263,24 @@ fun NowPlaying(onClose: () -> Unit, onSound: () -> Unit) {
             }
             BoxWithConstraints(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                 val wide = maxWidth > maxHeight
+                // Com espaço sobrando, a letra fica ao lado da capa em vez de no lugar dela.
+                val aside = wide && maxWidth >= 720.dp && maxHeight >= 560.dp && showLyrics && !showQueue
                 val art: @Composable (Modifier) -> Unit = { m ->
-                    if (showQueue) QueueList(m) else Box(m, contentAlignment = Alignment.Center) {
+                    if (showQueue) QueueList(m) else if (showLyrics && !aside) LyricsPane(track, m) else Box(m, contentAlignment = Alignment.Center) {
                         Vinyl(track, Modifier.sizeIn(maxWidth = 380.dp, maxHeight = 380.dp).fillMaxSize().aspectRatio(1f).holdForMenu { menuOpen = true })
                     }
                 }
                 val controls: @Composable (Modifier) -> Unit = { m ->
-                    Controls(track, showQueue, { showQueue = !showQueue }, onSound, { menuOpen = true }, m)
+                    Controls(track, showQueue, { showQueue = !showQueue }, showLyrics && !showQueue, { showLyrics = !showLyrics || showQueue; showQueue = false }, onSound, { menuOpen = true }, m)
                 }
                 // Deitado, disco e controles lado a lado: empilhados não caberiam.
-                if (wide) Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (aside) Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
+                        art(Modifier.weight(1f).fillMaxWidth().padding(vertical = 12.dp))
+                        controls(Modifier.fillMaxWidth().padding(bottom = 16.dp))
+                    }
+                    LyricsPane(track, Modifier.weight(1f).fillMaxHeight())
+                } else if (wide) Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(24.dp), verticalAlignment = Alignment.CenterVertically) {
                     art(Modifier.weight(1f).fillMaxHeight())
                     controls(Modifier.weight(1f))
                 } else Column(Modifier.fillMaxSize()) {
@@ -286,6 +297,8 @@ private fun Controls(
     track: TrackEntity,
     queueOpen: Boolean,
     onQueue: () -> Unit,
+    lyricsOpen: Boolean,
+    onLyrics: () -> Unit,
     onSound: () -> Unit,
     onMenu: () -> Unit,
     modifier: Modifier,
@@ -361,6 +374,7 @@ private fun Controls(
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Choice(stringResource(R.string.queue_up_next), queueOpen, onQueue, icon = Icons.AutoMirrored.Rounded.QueueMusic)
+            Choice(stringResource(R.string.player_lyrics), lyricsOpen, onLyrics, icon = Icons.Rounded.Lyrics)
             Choice(stringResource(R.string.sound_eq), false, onSound, icon = Icons.Rounded.Tune)
             SleepTimer()
         }

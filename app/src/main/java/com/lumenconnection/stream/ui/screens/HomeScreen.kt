@@ -1,5 +1,10 @@
 package com.lumenconnection.stream.ui.screens
 
+import com.lumenconnection.stream.ui.rememberPlays
+import com.lumenconnection.stream.ui.ThisTimeBanner
+import com.lumenconnection.stream.ui.MoodRow
+import androidx.compose.material.icons.rounded.Checklist
+import androidx.compose.material.icons.rounded.History
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -88,6 +93,7 @@ fun HomeScreen(open: (String) -> Unit) {
     val total by remember { db.trackDao().observeCount() }.collectAsStateWithLifecycle(null)
     val playedTitle = stringResource(R.string.home_recently_played)
     val addedTitle = stringResource(R.string.home_recently_added)
+    val plays by rememberPlays()
     val margin = Lumen.dimens.margin
 
     LazyColumn(
@@ -158,9 +164,17 @@ fun HomeScreen(open: (String) -> Unit) {
         }
 
         item { ContinueFromDesktop(Modifier.padding(horizontal = margin)) }
+        item { ThisTimeBanner(plays, Modifier.padding(horizontal = margin)) }
         item { AutoRow(open) }
+        item { MoodRow() }
         if (played.isNotEmpty()) item { Shelf(playedTitle, played) }
         if (added.isNotEmpty()) item { Shelf(addedTitle, added) }
+        item {
+            Column(Modifier.padding(horizontal = margin), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LinkCard(Icons.Rounded.History, R.string.recap_title, stringResource(R.string.recap_summary)) { open(Routes.RECAP) }
+                LinkCard(Icons.Rounded.Checklist, R.string.care_title, stringResource(R.string.care_summary)) { open(Routes.CARE) }
+            }
+        }
     }
 }
 

@@ -39,6 +39,12 @@ class PlayerQueue(private val rng: Random = Random.Default) {
         private set
     var repeat: RepeatMode = RepeatMode.OFF
 
+    /** O que o sorteio precisa saber de cada música. */
+    data class Hint(val artist: String, val hoursAgo: Long)
+
+    /** Nulo: sorteio puro. */
+    var hints: Map<Long, Hint>? = null
+
     private var shuffleBag: MutableList<Int> = mutableListOf()
     private var shufflePos: Int = 0
 
@@ -189,8 +195,35 @@ class PlayerQueue(private val rng: Random = Random.Default) {
                 shuffleBag[0] = shuffleBag[at]
                 shuffleBag[at] = tmp
                 shufflePos = 1 % maxOf(1, shuffleBag.size)
+                freshen(fixed = true)
+                return
             }
         }
+        freshen(fixed = false)
+    }
+
+    /**
+     * Arruma o sorteio, como no computador: as tocadas há pouco vão para o fim e o
+     * mesmo artista não vem em seguida enquanto houver outro.
+     */
+    private fun freshen(fixed: Boolean) {
+        val known = hints ?: return
+        fun hint(i: Int) = known[context[i]]
+        val head = if (fixed) shuffleBag.take(1) else emptyList()
+        val (recent, rested) = shuffleBag.drop(head.size).partition { (hint(it)?.hoursAgo ?: Long.MAX_VALUE) < RECENT_HOURS }
+        val left = ArrayDeque(rested + recent)
+        val out = head.toMutableList()
+        while (left.isNotEmpty()) {
+            val near = out.takeLast(APART).reversed().mapNotNull { hint(it)?.artist?.ifEmpty { null } }
+            // Não dando para afastar de todas, ao menos não repete a última. Olha só um
+            // pouco à frente: basta para separar, e uma lista enorme não pesa.
+            val pick = (near.size downTo 0).firstNotNullOf { n ->
+                val avoid = near.take(n)
+                (0 until minOf(LOOK, left.size)).firstOrNull { hint(left[it])?.artist !in avoid }
+            }
+            out += left.removeAt(pick)
+        }
+        shuffleBag = out
     }
 
     private fun shuffleIndex(): Int {
@@ -239,6 +272,12 @@ class PlayerQueue(private val rng: Random = Random.Default) {
         if (idx < 0) idx = contextIndex
         if (idx < 0) return context
         return context.drop(idx + 1)
+    }
+
+    private companion object {
+        const val RECENT_HOURS = 24L
+        const val APART = 3
+        const val LOOK = 40
     }
 
     // --- Persistência ---

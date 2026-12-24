@@ -1,5 +1,6 @@
 package com.lumenconnection.stream.ui.screens
 
+import androidx.compose.material.icons.rounded.Checklist
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
@@ -107,6 +108,7 @@ fun SettingsScreen(onBack: () -> Unit, open: (String) -> Unit) {
             R.string.sync_title,
             paired?.let { stringResource(R.string.sync_paired_with, it.name) } ?: stringResource(R.string.sync_summary),
         ) { open(Routes.SYNC) }
+        LinkCard(Icons.Rounded.Checklist, R.string.care_title, stringResource(R.string.care_summary)) { open(Routes.CARE) }
         LanguageCard()
 
         SectionTitle(stringResource(R.string.settings_downloads))
@@ -114,6 +116,7 @@ fun SettingsScreen(onBack: () -> Unit, open: (String) -> Unit) {
         StorageCard()
         LimitsCard()
 
+        OnlineCard()
         BackupCard()
         UpdateSettingsCard { scope.launch { settings.setAutoCheckUpdates(it) } }
         LinkCard(Icons.AutoMirrored.Rounded.HelpOutline, R.string.help_title, stringResource(R.string.help_subtitle)) {
@@ -233,6 +236,24 @@ private fun StorageCard() {
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
+        }
+    }
+}
+
+/** O que o app pode procurar fora, com o que cada busca envia. */
+@Composable
+private fun OnlineCard() {
+    val settings = Graph.settings
+    val scope = rememberCoroutineScope()
+    val lyrics by settings.onlineLyrics.collectAsStateWithLifecycle(false)
+    val info by settings.onlineInfo.collectAsStateWithLifecycle(false)
+    LumenCard {
+        CardTitle(R.string.online_title)
+        SwitchRow(stringResource(R.string.consent_lyrics), lyrics, stringResource(R.string.consent_lyrics_sent)) {
+            scope.launch { settings.setOnlineLyrics(it) }
+        }
+        SwitchRow(stringResource(R.string.consent_info), info, stringResource(R.string.consent_info_sent)) {
+            scope.launch { settings.setOnlineInfo(it) }
         }
     }
 }

@@ -3,6 +3,7 @@ package com.lumenconnection.stream.player
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.SystemClock
 import androidx.annotation.OptIn
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
@@ -16,10 +17,18 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.audio.DefaultAudioSink
 import com.lumenconnection.stream.Graph
+import com.lumenconnection.stream.library.Facts
+import com.lumenconnection.stream.library.Mixer
+import com.lumenconnection.stream.library.PlayEntity
 import com.lumenconnection.stream.library.PlaybackStateEntity
 import com.lumenconnection.stream.library.RepeatMode
 import com.lumenconnection.stream.library.TrackEntity
 import com.lumenconnection.stream.sync.SyncEngine
+import com.lumenconnection.stream.util.TextUtils
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -159,6 +168,9 @@ object PlayerController {
         scope.launch { Graph.settings.sound.collect(::applySound) }
         scope.launch { restoreSession() }
         scope.launch { followEdits() }
+        scope.launch { Graph.facts.collect { facts = it } }
+        scope.launch { Graph.settings.trimSilence.collect { trim = it; if (_currentTrack.value != null) refreshQueues() } }
+        scope.launch { followHints() }
         startTicker()
         startAutosave()
     }
@@ -203,6 +215,90 @@ object PlayerController {
             val nextId = queue.peekNext() ?: return@launch
             val next = withContext(Dispatchers.IO) { Graph.db.trackDao().byId(nextId) } ?: return@launch
             store.of(next)
+        }
+    }
+
+    // --- Entre uma música e outra ---
+
+    private var facts: Facts = emptyMap()
+    private var trim = false
+    /** Arquivos que o player não sabe cortar: tocam inteiros. */
+    private val uncut = mutableSetOf<Long>()
+
+    /** O sorteio evita quem tocou há pouco e o mesmo artista em seguida. */
+    private suspend fun followHints() = combine(Graph.settings.freshShuffle, Graph.db.trackDao().observeAll()) { on, tracks ->
+        if (!on) return@combine null
+        val now = System.currentTimeMillis()
+        tracks.associate { t ->
+            val ago = if (t.lastPlayedAt > 0) (now - t.lastPlayedAt).coerceAtLeast(0) / 3_600_000 else Long.MAX_VALUE
+            t.id to PlayerQueue.Hint(TextUtils.normalized(t.artist), ago)
+        }
+    }.flowOn(Dispatchers.Default).collect { queue.hints = it }
+
+    private fun MediaItem.trimmed(startMs: Long, endMs: Long): MediaItem =
+        if (startMs <= 0 && endMs <= 0) this
+        else buildUpon().setClippingConfiguration(
+            MediaItem.ClippingConfiguration.Builder()
+                .setStartPositionMs(startMs)
+                .setEndPositionMs(if (endMs > 0) endMs else C.TIME_END_OF_SOURCE)
+                .build()
+        ).build()
+
+    private fun canTrim(track: TrackEntity) = trim && track.id !in uncut
+
+    /** Onde [track] termina para emendar na seguinte da fila; 0 = no fim do arquivo. */
+    private suspend fun cutAt(track: TrackEntity, nextId: Long?): Long {
+        if (!canTrim(track) || nextId == null || facts[track.id]?.measured != true) return 0
+        val next = withContext(Dispatchers.IO) { Graph.db.trackDao().byId(nextId) } ?: return 0
+        return Mixer.cutAt(track, next, facts)
+    }
+
+    /** O começo cortado de quem toca. Para a tela, a posição é a do arquivo inteiro. */
+    private fun cutStart(): Long = exoPlayer.currentMediaItem?.clippingConfiguration?.startPositionMs ?: 0
+    private fun here(): Long = exoPlayer.currentPosition + cutStart()
+    private fun length(): Long = exoPlayer.duration.let { if (it > 0) it + cutStart() else 0 }
+
+    // --- Escuta ---
+
+    private class Listening(val track: TrackEntity, val plays: Int) {
+        val at = System.currentTimeMillis()
+        var ms = 0L
+        var row = 0L
+        var saved = -1L
+    }
+
+    private var listening: Listening? = null
+    private var lastTick = 0L
+    private val playsLock = Mutex()
+
+    private fun startListening(track: TrackEntity, plays: Int): Listening {
+        saveListening()
+        return Listening(track, plays).also { listening = it }
+    }
+
+    /** Soma o que saiu de fato no alto-falante: pausa e pulo não contam. */
+    private fun hear() {
+        val now = SystemClock.elapsedRealtime()
+        val passed = (now - lastTick).coerceIn(0, 1_000)
+        lastTick = now
+        if (!exoPlayer.isPlaying) return
+        val track = _currentTrack.value ?: return
+        val l = listening?.takeIf { it.track.id == track.id } ?: startListening(track, plays = 0)
+        l.ms += passed
+    }
+
+    private fun saveListening() {
+        val l = listening ?: return
+        val ms = l.ms
+        if (frozen || ms == l.saved || (l.plays == 0 && ms < 1_000)) return
+        scope.launch(Dispatchers.IO) {
+            playsLock.withLock {
+                val dao = Graph.db.knowledgeDao()
+                val t = l.track
+                if (l.row == 0L) l.row = dao.addPlay(PlayEntity(trackId = t.id, title = t.title, artist = t.artist, album = t.album, at = l.at, ms = ms, plays = l.plays))
+                else dao.setHeard(l.row, ms)
+                l.saved = ms
+            }
         }
     }
 
@@ -322,7 +418,7 @@ object PlayerController {
 
     fun seek(ms: Long) {
         if (!initialized) return
-        exoPlayer.seekTo(ms)
+        exoPlayer.seekTo((ms - cutStart()).coerceAtLeast(0))
         markDirty()
     }
 
@@ -420,7 +516,10 @@ object PlayerController {
             val same = old.title.toString() == new.title.toString() && old.artist.toString() == new.artist.toString() &&
                 old.artworkUri == new.artworkUri
             // Mesmo arquivo: a troca não interrompe o som.
-            if (!same) exoPlayer.replaceMediaItem(exoPlayer.currentMediaItemIndex, item)
+            if (!same) exoPlayer.replaceMediaItem(
+                exoPlayer.currentMediaItemIndex,
+                item.buildUpon().setClippingConfiguration(playing.clippingConfiguration).build(),
+            )
         }
 
     // --- Carga ---
@@ -474,7 +573,7 @@ object PlayerController {
         if (autoPlay) {
             exoPlayer.play()
             ensureServiceRunning()
-            registerPlay(track.id)
+            registerPlay(track)
         }
         refreshQueues()
         markDirty()
@@ -505,9 +604,11 @@ object PlayerController {
             .build()
     }
 
-    private fun registerPlay(id: Long) {
+    private fun registerPlay(track: TrackEntity) {
+        startListening(track, plays = 1)
+        saveListening()
         scope.launch(Dispatchers.IO) {
-            Graph.db.trackDao().registerPlay(id, System.currentTimeMillis())
+            Graph.db.trackDao().registerPlay(track.id, System.currentTimeMillis())
         }
     }
 
@@ -518,14 +619,46 @@ object PlayerController {
             ?.let { exoPlayer.getMediaItemAt(it).mediaId }
         if (loaded == nextId?.toString()) return
 
-        val item = nextId
-            ?.let { id -> withContext(Dispatchers.IO) { Graph.db.trackDao().byId(id) } }
-            ?.let { mediaItem(it) }
+        val next = nextId?.let { id -> withContext(Dispatchers.IO) { Graph.db.trackDao().byId(id) } }
+        val start = if (next != null && canTrim(next)) Mixer.startAt(_currentTrack.value, next, facts) else 0
+        val item = next?.let { mediaItem(it)?.trimmed(start, 0) }
         // A fila pode ter andado enquanto o banco respondia.
         if (queue.peekNext() != nextId || exoPlayer.mediaItemCount == 0) return
         val from = exoPlayer.currentMediaItemIndex + 1
         if (from < exoPlayer.mediaItemCount) exoPlayer.removeMediaItems(from, exoPlayer.mediaItemCount)
         item?.let { exoPlayer.addMediaItem(it) }
+        skipTail(nextId)
+    }
+
+    private var tailJob: Job? = null
+
+    /**
+     * Passa para a seguinte quando a atual já só tem silêncio. Cortar o fim na própria
+     * faixa exigiria recarregá-la a cada mudança na fila.
+     */
+    private suspend fun skipTail(nextId: Long?) {
+        tailJob?.cancel()
+        val track = _currentTrack.value ?: return
+        if (exoPlayer.currentMediaItem?.mediaId != track.id.toString()) return
+        val cut = cutAt(track, nextId)
+        if (cut <= 0) return
+        tailJob = scope.launch {
+            while (_currentTrack.value?.id == track.id) {
+                val left = cut - here()
+                if (exoPlayer.isPlaying && left <= 0) {
+                    // Só quando se chegou tocando: quem pulou para depois do corte quer ouvir o fim.
+                    val wantsMore = here() - cut > 1_500 || queue.repeat == RepeatMode.ONE || exoPlayer.pauseAtEndOfMediaItems
+                    if (!wantsMore) {
+                        // A seguinte já está carregada: emenda como se esta tivesse acabado.
+                        val ready = exoPlayer.nextMediaItemIndex.takeIf { it != C.INDEX_UNSET }?.let(exoPlayer::getMediaItemAt)
+                        if (ready?.mediaId != nextId.toString()) return@launch next()
+                        exoPlayer.seekToNextMediaItem()
+                        return@launch onAdvancedByPlayer(ready.mediaId)
+                    }
+                }
+                delay(if (left in 1..600) left else 500)
+            }
+        }
     }
 
     /** O player emendou sozinho na faixa que estava carregada: a fila o acompanha. */
@@ -540,13 +673,13 @@ object PlayerController {
             loadById(expected)
             return
         }
-        registerPlay(expected)
         scope.launch {
             val track = withContext(Dispatchers.IO) { Graph.db.trackDao().byId(expected) } ?: return@launch
             _currentTrack.value = track
+            registerPlay(track)
             applyLevel()
-            _positionMs.value = exoPlayer.currentPosition
-            _durationMs.value = exoPlayer.duration.takeIf { it > 0 } ?: track.durationMs
+            _positionMs.value = here()
+            _durationMs.value = length().takeIf { it > 0 } ?: track.durationMs
             refreshQueues()
             markDirty()
         }
@@ -585,9 +718,10 @@ object PlayerController {
     private fun startTicker() = scope.launch {
         while (true) {
             if (initialized && exoPlayer.isPlaying) {
-                _positionMs.value = exoPlayer.currentPosition
-                _durationMs.value = exoPlayer.duration.coerceAtLeast(0)
+                _positionMs.value = here()
+                _durationMs.value = length()
             }
+            if (initialized) hear()
             delay(500)
         }
     }
@@ -595,15 +729,16 @@ object PlayerController {
     private fun startAutosave() = scope.launch {
         while (true) {
             delay(AUTOSAVE_INTERVAL_MS)
-            if (stateDirty) persistState()
+            if (stateDirty) persistState() else saveListening()
         }
     }
 
     /** Salva o estado; chamado no autosave, em eventos e ao destruir o serviço. */
     fun persistState() {
         if (!initialized || frozen) return
+        saveListening()
         val trackId = queue.currentId
-        val position = runCatching { exoPlayer.currentPosition }.getOrDefault(0L)
+        val position = runCatching { here() }.getOrDefault(0L)
         val volume = runCatching { exoPlayer.volume }.getOrDefault(1f)
         stateDirty = false
         // Montado aqui, na thread principal: lida de outra thread, a fila manual
@@ -667,7 +802,7 @@ object PlayerController {
             newPosition: Player.PositionInfo,
             reason: Int,
         ) {
-            _positionMs.value = newPosition.positionMs
+            _positionMs.value = newPosition.positionMs + (newPosition.mediaItem?.clippingConfiguration?.startPositionMs ?: 0)
         }
 
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -678,11 +813,11 @@ object PlayerController {
 
         override fun onPlaybackStateChanged(playbackState: Int) {
             if (playbackState == Player.STATE_READY) {
-                _durationMs.value = exoPlayer.duration.coerceAtLeast(0)
+                _durationMs.value = length()
                 consecutiveErrors = 0
                 val track = _currentTrack.value
                 if (track != null && track.durationMs <= 0 && exoPlayer.duration > 0) {
-                    val ms = exoPlayer.duration
+                    val ms = length()
                     scope.launch(Dispatchers.IO) { Graph.db.trackDao().fillDuration(track.id, ms) }
                 }
             }
@@ -704,6 +839,15 @@ object PlayerController {
 
         override fun onPlayerError(error: PlaybackException) {
             val track = _currentTrack.value ?: return
+            // Alguns arquivos não deixam começar do meio: toca este inteiro.
+            if (cutStart() > 0 && uncut.add(track.id)) {
+                mediaItem(track)?.let {
+                    exoPlayer.setMediaItem(it)
+                    exoPlayer.prepare()
+                    refreshQueues()
+                    return
+                }
+            }
             _playbackError.value = PlaybackProblem(track.title, Why.BROKEN)
             if (error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND) {
                 scope.launch(Dispatchers.IO) { Graph.db.trackDao().setMissing(track.id, true) }
