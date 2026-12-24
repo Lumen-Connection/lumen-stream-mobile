@@ -1,6 +1,9 @@
 package com.lumenconnection.stream
 
 import com.lumenconnection.stream.library.Artists
+import com.lumenconnection.stream.library.Lyrics
+import com.lumenconnection.stream.library.SongFactsEntity
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,6 +34,12 @@ object Graph {
     /** Os artistas da biblioteca, já separados. Nulo até a primeira conta. */
     lateinit var artists: StateFlow<Artists.Index?>
         private set
+    /** O que o computador mediu de cada música, por número da música daqui. */
+    lateinit var facts: StateFlow<Map<Long, SongFactsEntity>>
+        private set
+    /** Todas as letras, prontas para procurar um trecho. */
+    lateinit var lyrics: StateFlow<Lyrics.Index?>
+        private set
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     lateinit var settings: SettingsRepository
@@ -55,6 +64,12 @@ object Graph {
             Artists.index(tracks, Artists.Rules.of(rules), images.associate { it.nameKey to it.image })
         }
             // Contar uma reprodução mexe na tabela várias vezes seguidas.
+            .flowOn(Dispatchers.Default)
+            .stateIn(scope, SharingStarted.WhileSubscribed(5_000), null)
+        facts = library.knowledgeDao().observeFacts().map { all -> all.associateBy { it.trackId } }
+            .flowOn(Dispatchers.Default)
+            .stateIn(scope, SharingStarted.WhileSubscribed(5_000), emptyMap())
+        lyrics = library.knowledgeDao().observeBodies().map { Lyrics.Index(it) }
             .flowOn(Dispatchers.Default)
             .stateIn(scope, SharingStarted.WhileSubscribed(5_000), null)
     }

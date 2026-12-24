@@ -91,6 +91,14 @@ class SettingsRepository(private val context: Context) {
         val LANGUAGE = stringPreferencesKey("language")
         val SOUND = stringPreferencesKey("sound")
 
+        val ONLINE_LYRICS = booleanPreferencesKey("online_lyrics")
+        val ONLINE_INFO = booleanPreferencesKey("online_info")
+        val FRESH_SHUFFLE = booleanPreferencesKey("fresh_shuffle")
+        val TRIM_SILENCE = booleanPreferencesKey("trim_silence")
+        // "last_sync…": os números das músicas são deste aparelho, não viajam num backup.
+        val WEEK = stringPreferencesKey("last_sync_free_week")
+        val EXTRAS_REV = stringPreferencesKey("sync_extras_rev")
+
         val LAST_YTDLP_UPDATE = longPreferencesKey("last_ytdlp_update")
         val AUTO_CHECK_UPDATES = booleanPreferencesKey("auto_check_updates")
         val LAST_APP_UPDATE_CHECK = longPreferencesKey("last_app_update_check")
@@ -192,6 +200,27 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setSound(value: SoundSettings) = edit { it[Keys.SOUND] = Json.encodeToString(value) }
 
+    // --- Internet e reprodução (2.7) ---
+
+    /** Desligadas até a pessoa ler o que sai do aparelho. */
+    val onlineLyrics: Flow<Boolean> = read { it[Keys.ONLINE_LYRICS] ?: false }
+    val onlineInfo: Flow<Boolean> = read { it[Keys.ONLINE_INFO] ?: false }
+    val freshShuffle: Flow<Boolean> = read { it[Keys.FRESH_SHUFFLE] ?: true }
+    val trimSilence: Flow<Boolean> = read { it[Keys.TRIM_SILENCE] ?: false }
+
+    suspend fun setOnlineLyrics(value: Boolean) = edit { it[Keys.ONLINE_LYRICS] = value }
+    suspend fun setOnlineInfo(value: Boolean) = edit { it[Keys.ONLINE_INFO] = value }
+    suspend fun setFreshShuffle(value: Boolean) = edit { it[Keys.FRESH_SHUFFLE] = value }
+    suspend fun setTrimSilence(value: Boolean) = edit { it[Keys.TRIM_SILENCE] = value }
+
+    /** A segunda-feira da lista guardada, em dias, e as músicas dela. */
+    suspend fun week(): Pair<Long, List<Long>> {
+        val parts = prefs.first()[Keys.WEEK].orEmpty().split(':')
+        return (parts[0].toLongOrNull() ?: 0L) to parts.getOrElse(1) { "" }.split(',').mapNotNull { it.toLongOrNull() }
+    }
+
+    suspend fun setWeek(monday: Long, ids: List<Long>) = edit { it[Keys.WEEK] = "$monday:${ids.joinToString(",")}" }
+
     // --- Atualizações ---
 
     val lastYtDlpUpdate: Flow<Long> = read { it[Keys.LAST_YTDLP_UPDATE] ?: 0L }
@@ -263,6 +292,10 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
+    /** Marca do último pacote de dados do computador, para não baixá-lo de novo sem mudança. */
+    suspend fun extrasRev(): String = prefs.first()[Keys.EXTRAS_REV].orEmpty()
+    suspend fun setExtrasRev(value: String) = edit { it[Keys.EXTRAS_REV] = value }
+
     suspend fun setSyncAllPlaylists(value: Boolean) = edit { it[Keys.SYNC_ALL_PLAYLISTS] = value }
     suspend fun setLastSyncAt(value: Long) = edit { it[Keys.LAST_SYNC_AT] = value }
 
@@ -294,6 +327,7 @@ class SettingsRepository(private val context: Context) {
         it.remove(Keys.SYNC_PORT)
         it.remove(Keys.SYNC_TOKEN)
         it.remove(Keys.LAST_SYNC_AT)
+        it.remove(Keys.EXTRAS_REV)
     }
 
     /** Atualiza só o endereço: o IP do desktop muda, mas o pareamento continua valendo. */

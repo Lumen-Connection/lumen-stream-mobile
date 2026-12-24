@@ -1,6 +1,7 @@
 package com.lumenconnection.stream.library
 
 import androidx.room.withTransaction
+import com.lumenconnection.stream.config.SettingsRepository
 import com.lumenconnection.stream.db.MediaItem
 import com.lumenconnection.stream.media.LocalImport
 import com.lumenconnection.stream.util.PositionGap
@@ -241,6 +242,36 @@ class LibraryRepository(private val db: LibraryDatabase) {
         }
     }
 
+    // --- Som, letra e semana ---
+
+    /** Põe a playlist na ordem [ids]; devolve como estava, para desfazer. */
+    suspend fun reorder(playlistId: Long, ids: List<Long>): suspend () -> Unit {
+        val order = links.orderedTrackIds(playlistId)
+        val mode = playlists.byId(playlistId)?.sortMode ?: SortMode.CUSTOM
+        links.renormalise(playlistId, ids)
+        playlists.setSortMode(playlistId, SortMode.CUSTOM)
+        return {
+            links.renormalise(playlistId, order)
+            playlists.setSortMode(playlistId, mode)
+        }
+    }
+
+    /** Tradução colada pela pessoa; vazia a tira. */
+    suspend fun setTranslation(trackId: Long, text: String) {
+        val dao = db.knowledgeDao()
+        dao.saveLyrics((dao.lyrics(trackId) ?: LyricsEntity(trackId)).copy(translation = text.trim(), ownTranslation = true))
+    }
+
+    /** "Sua semana", a mesma até a próxima segunda. */
+    suspend fun week(settings: SettingsRepository, now: Long): List<Long> {
+        val monday = Week.monday(now)
+        settings.week().takeIf { it.first == monday && it.second.size >= Week.SIZE }?.let { return it.second }
+        val plays = db.knowledgeDao().playsSince(now - Week.WINDOW).groupBy { it.trackId }.mapValues { (_, l) -> l.sumOf { it.plays } }
+        val ids = Week.build(tracks.all(), plays.filterValues { it > 0 }, now).map { it.id }
+        settings.setWeek(monday, ids)
+        return ids
+    }
+
     // --- Artistas ---
 
     /**
@@ -275,6 +306,12 @@ class LibraryRepository(private val db: LibraryDatabase) {
                 likedAt = maxOf(best.likedAt, gone.likedAt),
                 coverPath = best.coverPath.ifBlank { gone.coverPath },
             )
+            // A letra e os créditos da que sai completam a que fica.
+            val know = db.knowledgeDao()
+            if (know.lyrics(keep)?.body.isNullOrEmpty()) {
+                know.lyrics(gone.id)?.takeIf { it.body.isNotEmpty() }?.let { know.saveLyrics(it.copy(trackId = keep)) }
+            }
+            if (know.credits(keep) == null) know.credits(gone.id)?.let { know.saveCredits(it.copy(trackId = keep)) }
             links.all().filter { it.trackId == gone.id && it.playlistId !in links.playlistsOf(keep) }
                 .forEach { links.insert(it.copy(trackId = keep)) }
             tracks.deleteById(gone.id)

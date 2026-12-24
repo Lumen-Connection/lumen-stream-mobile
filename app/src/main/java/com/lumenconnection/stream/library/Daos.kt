@@ -198,6 +198,9 @@ interface PlaylistDao {
     @Query("UPDATE playlists SET sourceUrl = :url, sourceSeen = :seen WHERE id = :id")
     suspend fun setSource(id: Long, url: String, seen: String)
 
+    @Query("UPDATE playlists SET folder = :folder, folderEdit = 1 WHERE id = :id")
+    suspend fun setFolder(id: Long, folder: String)
+
     @Query("UPDATE playlists SET syncFiles = :enabled WHERE id = :id")
     suspend fun setSyncFiles(id: Long, enabled: Boolean)
 

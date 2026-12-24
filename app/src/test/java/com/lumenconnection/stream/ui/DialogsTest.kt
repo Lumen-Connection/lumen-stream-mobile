@@ -8,6 +8,9 @@ import androidx.activity.compose.setContent
 import com.lumenconnection.stream.TestGraph
 import com.lumenconnection.stream.config.Appearance
 import com.lumenconnection.stream.config.ThemeMode
+import com.lumenconnection.stream.library.PlaylistEntity
+import com.lumenconnection.stream.library.TrackEntity
+import com.lumenconnection.stream.ui.screens.FolderDialog
 import com.lumenconnection.stream.ui.screens.PresetNameDialog
 import com.lumenconnection.stream.ui.theme.LumenTheme
 import org.junit.Assert.assertTrue
@@ -49,6 +52,32 @@ class DialogsTest {
         File("build/outputs/telas/08-nova-playlist.png").apply { parentFile?.mkdirs() }
             .outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
         activity.destroy()
+    }
+
+    private fun shoot(name: String, content: @androidx.compose.runtime.Composable () -> Unit) {
+        val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup()
+        activity.get().setContent { LumenTheme(Appearance(mode = ThemeMode.DARK)) { content() } }
+        shadowOf(Looper.getMainLooper()).idleFor(400, TimeUnit.MILLISECONDS)
+        val view = ShadowDialog.getLatestDialog().window!!.decorView
+        assertTrue(view.height > 0)
+        val image = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(image))
+        File("build/outputs/telas/$name.png").apply { parentFile?.mkdirs() }
+            .outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        activity.destroy()
+    }
+
+    @Test
+    fun `mover para pasta`() = shoot("86b-mover-para-pasta") {
+        FolderDialog(PlaylistEntity(id = 1, name = "Viagem", folder = "Estrada")) {}
+    }
+
+    @Test
+    fun `caminho ate outra musica`() = shoot("79-caminho") { PathDialog(TrackEntity(id = 1, title = "Domingo")) {} }
+
+    @Test
+    fun `colar traducao`() = shoot("72-letra-traducao") {
+        TranslationDialog(TrackEntity(id = 1, title = "Maré alta"), "The tide came slowly\nAnd took my hat") {}
     }
 
     @Test

@@ -1,5 +1,11 @@
 package com.lumenconnection.stream.ui
 
+import kotlinx.serialization.json.put
+import com.lumenconnection.stream.ui.screens.text
+import com.lumenconnection.stream.sync.RemoteControl
+import androidx.compose.material.icons.rounded.Route
+import androidx.compose.material.icons.rounded.Computer
+import androidx.compose.material.icons.rounded.Info
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -54,7 +60,7 @@ import com.lumenconnection.stream.ui.theme.LumenText
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
-private enum class TrackDialog { None, Playlists, Edit, Delete }
+private enum class TrackDialog { None, Playlists, Edit, Delete, Path, Sheet }
 
 /** Tudo que se faz com uma faixa, com os diálogos que cada ação abre. */
 @Composable
@@ -79,12 +85,17 @@ fun TrackMenu(
 
     DropdownMenu(expanded = expanded, onDismissRequest = onDismiss) {
         // Aqui dentro só existe com o menu aberto: uma lista longa não calcula à toa.
+        val paired by Graph.settings.pairedServer.collectAsStateWithLifecycle(null)
+        val facts by Graph.facts.collectAsStateWithLifecycle()
         val artists by Graph.artists.collectAsStateWithLifecycle()
         MenuItem(Icons.AutoMirrored.Rounded.QueueMusic, R.string.queue_add_to) {
             act { PlayerController.enqueue(track) }
         }
         if (!track.isRemoteOnly) {
             MenuItem(Icons.Rounded.Radio, R.string.radio_start) { act { scope.launch { startRadio(context.resources, track) } } }
+            if (facts[track.id]?.let { it.measured && it.bpm > 0 } == true) {
+                MenuItem(Icons.Rounded.Route, R.string.path_title) { act { dialog = TrackDialog.Path } }
+            }
         }
         MenuItem(
             if (track.liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
@@ -101,6 +112,21 @@ fun TrackMenu(
         artists?.of(track.id).orEmpty().forEach { name ->
             MenuItem(Icons.Rounded.Person, stringResource(R.string.artist_go, name)) { act { open(Routes.artist(name)) } }
         }
+        MenuItem(Icons.Rounded.Info, R.string.sheet_title) { act { dialog = TrackDialog.Sheet } }
+        val remoteId = track.remoteId
+        if (remoteId != null && paired != null) {
+            MenuItem(Icons.Rounded.Computer, R.string.remote_play) {
+                act {
+                    scope.launch {
+                        val problem = RemoteControl.send("play") { put("trackId", remoteId) }
+                        Notices.show(
+                            if (problem == null) context.resources.getString(R.string.remote_playing, track.title)
+                            else context.resources.getString(problem.text)
+                        )
+                    }
+                }
+            }
+        }
         // Só endereços content:// podem ser entregues a outro app.
         val shareable = track.filePath?.takeIf { it.startsWith("content://") }
         if (shareable != null) {
@@ -116,6 +142,8 @@ fun TrackMenu(
     when (dialog) {
         TrackDialog.None -> Unit
         TrackDialog.Playlists -> PlaylistPicker(listOf(track)) { dialog = TrackDialog.None }
+        TrackDialog.Path -> PathDialog(track) { dialog = TrackDialog.None }
+        TrackDialog.Sheet -> SongSheetDialog(track) { dialog = TrackDialog.None }
         TrackDialog.Edit -> EditTrackDialog(track) { dialog = TrackDialog.None }
         TrackDialog.Delete -> ConfirmDialog(
             title = stringResource(R.string.song_delete_confirm, track.title),

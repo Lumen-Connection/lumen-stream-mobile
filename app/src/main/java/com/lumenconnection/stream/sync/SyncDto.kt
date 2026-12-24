@@ -66,6 +66,8 @@ data class SnapshotPlaylistDto(
     val hasCoverImage: Boolean = false,
     val sortMode: String = "custom",
     val createdAt: Long = 0,
+    /** Nulo num computador anterior à 2.7. */
+    val folder: String? = null,
 )
 
 @Serializable
@@ -106,6 +108,85 @@ data class SnapshotPlaybackStateDto(
     val userQueueIds: List<Long> = emptyList(),
     val contextIndex: Int = -1,
     val contextName: String = "",
+)
+
+// --- Dados a mais (computador 2.7 em diante) ---
+
+/** Com o mesmo [rev] só vem [unchanged]. [plays] nulo: o computador não deu o histórico. */
+@Serializable
+data class ExtrasDto(
+    val rev: String = "",
+    val unchanged: Boolean = false,
+    val facts: List<FactsDto> = emptyList(),
+    val lyrics: List<LyricsDto> = emptyList(),
+    val credits: List<CreditsDto> = emptyList(),
+    val plays: List<PlayDto>? = null,
+)
+
+@Serializable
+data class FactsDto(
+    val trackId: Long,
+    val album: String = "",
+    val genre: String = "",
+    val year: Int = 0,
+    val bpm: Int = 0,
+    val trackNo: Int = 0,
+    val discNo: Int = 0,
+    val key: String = "",
+    val energy: Int = 0,
+    val startMs: Long = 0,
+    val endMs: Long = 0,
+    val cutoffHz: Int = 0,
+    val measured: Boolean = false,
+    val codec: String = "",
+    val kbps: Int = 0,
+    val sampleRate: Int = 0,
+    val bits: Int = 0,
+)
+
+@Serializable
+data class LyricsDto(val trackId: Long, val body: String = "", val translation: String = "")
+
+@Serializable
+data class CreditsDto(val trackId: Long, val list: List<com.lumenconnection.stream.library.Credit> = emptyList())
+
+@Serializable
+data class PlayDto(
+    val trackId: Long = 0,
+    val title: String = "",
+    val artist: String = "",
+    val album: String = "",
+    val at: Long = 0,
+    val ms: Long = 0,
+    val plays: Int = 0,
+)
+
+// --- Controle remoto ---
+
+@Serializable
+data class RemoteSongDto(
+    val trackId: Long,
+    val title: String = "",
+    val artist: String = "",
+    val album: String = "",
+    val liked: Boolean = false,
+    val coverColor1: String = "#e8a44a",
+    val coverColor2: String = "#d45d5d",
+)
+
+@Serializable
+data class RemoteStateDto(
+    val current: RemoteSongDto? = null,
+    val playing: Boolean = false,
+    val positionMs: Long = 0,
+    val durationMs: Long = 0,
+    val volume: Float = 1f,
+    val shuffle: Boolean = false,
+    val repeat: Int = 0,
+    val contextName: String = "",
+    val next: List<RemoteSongDto> = emptyList(),
+    /** Há quanto tempo o computador tirou este retrato. */
+    val ageMs: Long = 0,
 )
 
 // --- Push (mobile → desktop) ---

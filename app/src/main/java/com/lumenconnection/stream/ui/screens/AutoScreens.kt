@@ -1,5 +1,7 @@
 package com.lumenconnection.stream.ui.screens
 
+import com.lumenconnection.stream.library.TrackEntity
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -91,6 +93,7 @@ import kotlinx.serialization.json.Json
 
 val Smart.title: Int
     get() = when (this) {
+        Smart.Week -> R.string.auto_week
         Smart.MostPlayed -> R.string.auto_most_played
         Smart.Recent -> R.string.home_recently_added
         Smart.Forgotten -> R.string.auto_forgotten
@@ -99,6 +102,7 @@ val Smart.title: Int
 
 private val Smart.hint: Int
     get() = when (this) {
+        Smart.Week -> R.string.auto_week_hint
         Smart.MostPlayed -> R.string.auto_most_played_hint
         Smart.Recent -> R.string.home_empty_subtitle
         Smart.Forgotten -> R.string.auto_forgotten_hint
@@ -107,6 +111,7 @@ private val Smart.hint: Int
 
 private val Smart.icon: ImageVector
     get() = when (this) {
+        Smart.Week -> Icons.Rounded.AutoAwesome
         Smart.MostPlayed -> Icons.AutoMirrored.Rounded.TrendingUp
         Smart.Recent -> Icons.Rounded.Schedule
         Smart.Forgotten -> Icons.Rounded.Favorite
@@ -122,14 +127,27 @@ private val RULES = Json { ignoreUnknownKeys = true }
 @Composable
 private fun rememberSongs() = remember { Graph.db.trackDao().observeAll() }.collectAsStateWithLifecycle(null)
 
+/** As músicas da semana, nulo até o banco responder. */
+@Composable
+private fun rememberWeek(ready: Boolean) = produceState<List<Long>?>(null, ready) {
+    if (ready) value = Graph.library.week(Graph.settings, System.currentTimeMillis())
+}
+
+private fun Smart.pick(tracks: List<TrackEntity>, now: Long, week: List<Long>): List<TrackEntity> {
+    if (this != Smart.Week) return of(tracks, now)
+    val byId = tracks.associateBy { it.id }
+    return week.mapNotNull { byId[it] }.filter { !it.missing }
+}
+
 /** As listas que o app monta sozinho e as que seguem regras da pessoa. */
 @Composable
 fun AutoRow(open: (String) -> Unit, margin: Dp = Lumen.dimens.margin, create: Boolean = false) {
     val tracks = rememberSongs().value ?: return
     val index = Graph.artists.collectAsStateWithLifecycle().value ?: return
     val own by remember { Graph.db.extrasDao().observeRulePlaylists() }.collectAsStateWithLifecycle(emptyList())
+    val week = rememberWeek(true).value.orEmpty()
     val now = remember(tracks) { System.currentTimeMillis() }
-    val smart = remember(tracks) { Smart.entries.map { it to it.of(tracks, now).size } }
+    val smart = remember(tracks, week) { Smart.entries.map { it to it.pick(tracks, now, week).size } }
     val ruled = remember(tracks, index, own) { own.map { it to it.set().of(tracks, index, now).size } }
     Column {
         SectionTitle(stringResource(R.string.auto_title), Modifier.padding(horizontal = margin))
@@ -190,7 +208,9 @@ fun AutoScreen(list: Smart, onBack: () -> Unit) {
     val now = remember { System.currentTimeMillis() }
     Column(Modifier.fillMaxSize()) {
         SubpageHeader(stringResource(list.title), onBack)
-        val shown = remember(tracks) { tracks?.let { list.of(it, now) } } ?: return@Column
+        val week = rememberWeek(list == Smart.Week).value
+        if (list == Smart.Week && week == null) return@Column
+        val shown = remember(tracks, week) { tracks?.let { list.pick(it, now, week.orEmpty()) } } ?: return@Column
         if (shown.isEmpty()) EmptyState(list.icon, stringResource(R.string.auto_empty), stringResource(list.hint))
         else TrackList(shown, stringResource(list.title))
     }

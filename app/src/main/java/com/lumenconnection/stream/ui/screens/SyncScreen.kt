@@ -1,5 +1,6 @@
 package com.lumenconnection.stream.ui.screens
 
+import com.lumenconnection.stream.ui.Routes
 import android.os.Build
 import android.util.Log
 import androidx.compose.foundation.layout.Arrangement
@@ -65,7 +66,7 @@ private const val PIN_LENGTH = 6
  * o PIN mostrado no PC e daí em diante sincronizar.
  */
 @Composable
-fun SyncScreen(onBack: () -> Unit) {
+fun SyncScreen(onBack: () -> Unit, open: (String) -> Unit) {
     val paired by Graph.settings.pairedServer.collectAsStateWithLifecycle(null)
     SettingsPage(stringResource(R.string.sync_title), onBack) {
         val server = paired
@@ -73,6 +74,7 @@ fun SyncScreen(onBack: () -> Unit) {
             Pairing()
         } else {
             PairedCard(server)
+            LinkCard(Icons.Rounded.Computer, R.string.remote_title, stringResource(R.string.remote_summary)) { open(Routes.REMOTE) }
             ContinueFromDesktop()
             AudioSelection()
         }

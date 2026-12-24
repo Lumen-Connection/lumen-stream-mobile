@@ -16,12 +16,15 @@ internal fun noise(id: Long, seed: Long): Long {
 
 /** As listas que o app monta sozinho. Calculadas na hora: não viram playlist nem vão para o computador. */
 enum class Smart {
+    /** Depende do histórico e fica guardada até a segunda seguinte: vem de [LibraryRepository.week]. */
+    Week,
     MostPlayed, Recent, Forgotten, Unheard;
 
     fun of(tracks: List<TrackEntity>, now: Long): List<TrackEntity> {
         val cutoff = now - 30 * DAY
         val here = tracks.filterNot { it.missing }
         return when (this) {
+            Week -> emptyList()
             MostPlayed -> here.filter { it.playCount > 0 }
                 .sortedWith(compareBy({ -it.playCount }, { -it.lastPlayedAt }, { it.id })).take(TOP)
             Recent -> here.sortedWith(compareBy({ -it.addedAt }, { -it.id })).take(TOP)

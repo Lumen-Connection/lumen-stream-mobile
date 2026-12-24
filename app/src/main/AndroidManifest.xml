@@ -77,5 +77,16 @@
         <receiver
             android:name=".update.InstallStatusReceiver"
             android:exported="false" />
+
+        <!-- Entrega a outro app só as imagens feitas para compartilhar -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.cards"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/shared_cards" />
+        </provider>
     </application>
 </manifest>

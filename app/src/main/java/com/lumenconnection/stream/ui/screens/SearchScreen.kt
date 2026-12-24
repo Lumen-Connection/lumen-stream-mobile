@@ -1,5 +1,12 @@
 package com.lumenconnection.stream.ui.screens
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import com.lumenconnection.stream.ui.TrackCover
+import com.lumenconnection.stream.player.PlayerController
+import com.lumenconnection.stream.library.LyricLine
+import com.lumenconnection.stream.library.TrackEntity
+import androidx.compose.runtime.produceState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -73,12 +80,22 @@ fun SearchScreen(open: (String) -> Unit) {
     }.collectAsStateWithLifecycle(emptyList())
     val index by Graph.artists.collectAsStateWithLifecycle()
     val artists = remember(needle, index) { if (needle.isEmpty()) emptyList() else index?.search(needle).orEmpty().take(8) }
+    val letters by Graph.lyrics.collectAsStateWithLifecycle()
+    // As que têm o trecho na letra, com o verso em que ele começa.
+    val verses by produceState(emptyList<Pair<TrackEntity, LyricLine>>(), query, letters) {
+        value = withContext(Dispatchers.Default) {
+            val hits = letters?.find(query, 20).orEmpty()
+            val byId = Graph.db.trackDao().byIds(hits.map { it.trackId }).associateBy { it.id }
+            hits.mapNotNull { hit -> byId[hit.trackId]?.takeIf { !it.missing }?.let { it to hit.line } }
+        }
+    }
     val tiles by rememberTiles()
     val margin = Lumen.dimens.margin
 
     val artistsTitle = stringResource(R.string.library_artists)
     val playlistsTitle = stringResource(R.string.library_playlists)
     val songsTitle = stringResource(R.string.library_songs)
+    val lyricsTitle = stringResource(R.string.lyrics_title)
     val videosTitle = stringResource(R.string.files_videos)
     val context = stringResource(R.string.search_results_for, query.trim())
 
@@ -93,7 +110,7 @@ fun SearchScreen(open: (String) -> Unit) {
         )
         when {
             needle.isEmpty() -> EmptyState(Icons.Rounded.Search, stringResource(R.string.search_empty_prompt))
-            tracks.isEmpty() && playlists.isEmpty() && videos.isEmpty() && artists.isEmpty() ->
+            tracks.isEmpty() && playlists.isEmpty() && videos.isEmpty() && artists.isEmpty() && verses.isEmpty() ->
                 EmptyState(Icons.Rounded.Search, stringResource(R.string.search_no_results, query.trim()))
             else -> LazyColumn(contentPadding = PaddingValues(horizontal = 8.dp)) {
                 if (artists.isNotEmpty()) {
@@ -116,6 +133,14 @@ fun SearchScreen(open: (String) -> Unit) {
                 if (tracks.isNotEmpty()) {
                     item { SectionTitle(songsTitle, Modifier.padding(horizontal = 8.dp)) }
                     items(tracks, key = { "t${it.id}" }) { TrackRow(it, tracks, context) }
+                }
+                if (verses.isNotEmpty()) {
+                    item { SectionTitle(lyricsTitle, Modifier.padding(horizontal = 8.dp)) }
+                    items(verses, key = { "l${it.first.id}" }) { (track, line) ->
+                        ResultRow(track.title, "“${line.text}”", {
+                            PlayerController.playTrackAt(track, listOf(track.id), context, line.atMs ?: 0)
+                        }) { TrackCover(track, Modifier.size(Lumen.dimens.cover)) }
+                    }
                 }
                 if (videos.isNotEmpty()) {
                     item { SectionTitle(videosTitle, Modifier.padding(horizontal = 8.dp)) }

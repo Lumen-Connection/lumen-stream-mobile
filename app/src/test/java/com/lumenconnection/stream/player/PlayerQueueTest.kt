@@ -17,6 +17,21 @@ class PlayerQueueTest {
     private fun queueOf(vararg ids: Long) = ids.toList()
 
     @Test
+    fun `aleatorio deixa as recentes para o fim e separa o artista`() {
+        repeat(20) { round ->
+            val q = PlayerQueue(Random(round))
+            val ids = (1L..12L).toList()
+            q.hints = ids.associateWith { PlayerQueue.Hint("artista${it % 4}", if (it > 8) 2 else 100) }
+            q.playTrack(1, ids, "Rock")
+            q.setShuffleMode(true)
+            val order = listOf(1L) + generateSequence { q.next() }.take(11)
+            assertEquals(ids.toSet(), order.toSet())
+            assertTrue("$order", order.zipWithNext().none { (a, b) -> a % 4 == b % 4 })
+            assertTrue("$order", order.take(6).none { it > 8 })
+        }
+    }
+
+    @Test
     fun `next avanca no contexto em ordem`() {
         val q = PlayerQueue()
         q.playTrack(1, queueOf(1, 2, 3), "Rock")

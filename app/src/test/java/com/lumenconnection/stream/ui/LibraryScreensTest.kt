@@ -149,14 +149,14 @@ class LibraryScreensTest : ScreensBase() {
         tap(s(R.string.nav_settings)); compose.onNode(hasText(s(R.string.backup_title))).performScrollTo(); shot("65-ajustes-backup")
         tap(s(R.string.help_title)); tap(s(R.string.update_whats_new))
         waitFor(s(R.string.news_site)); shot("66-novidades")
-        tap(s(R.string.news_all)); compose.onNode(hasText(News.releases.last { it.more.isNotEmpty() }.more.last().pt, substring = true)).performScrollTo()
+        tap(s(R.string.news_all)); compose.onNode(hasText(News.releases.first { it.more.isNotEmpty() }.more.last().pt, substring = true)).performScrollTo()
         shot("67-novidades-tudo")
         tap(s(R.string.news_start))
         compose.onNode(hasText(s(R.string.news_site))).assertDoesNotExist()
         // Experimentar leva à tela da novidade.
         tap(s(R.string.update_whats_new)); tap(s(R.string.news_try))
         compose.onNode(hasText(s(R.string.news_site))).assertDoesNotExist()
-        waitFor(s(R.string.library_artists))
+        waitFor(s(R.string.remote_title))
     }
 
     @Test

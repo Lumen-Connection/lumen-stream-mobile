@@ -145,6 +145,11 @@ data class PlaylistEntity(
     @ColumnInfo(defaultValue = "") val sourceUrl: String = "",
     /** O que o link já tinha na última vez, um por linha: o resto é novidade. */
     @ColumnInfo(defaultValue = "") val sourceSeen: String = "",
+
+    /** Pasta em que a playlist aparece; vazio é fora de todas. */
+    @ColumnInfo(defaultValue = "") val folder: String = "",
+    /** Mudada de pasta aqui: a sincronização não a devolve à do computador. */
+    @ColumnInfo(defaultValue = "0") val folderEdit: Boolean = false,
 )
 
 /**

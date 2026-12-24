@@ -53,7 +53,7 @@ class LibraryMigrationTest {
         helper.writableDatabase.close()
 
         val db = Room.databaseBuilder(context, LibraryDatabase::class.java, name)
-            .addMigrations(LibraryDatabase.MIGRATION_1_2, LibraryDatabase.MIGRATION_2_3)
+            .addMigrations(LibraryDatabase.MIGRATION_1_2, LibraryDatabase.MIGRATION_2_3, LibraryDatabase.MIGRATION_3_4)
             .allowMainThreadQueries()
             .build()
         val old = db.trackDao().byId(5)!!
@@ -62,6 +62,9 @@ class LibraryMigrationTest {
         assertFalse(old.localEdit)
         assertEquals(listOf("", "", 0, false), listOf(old.album, old.genre, old.year, old.tagsRead))
         assertEquals(emptyList<RulePlaylistEntity>(), db.extrasDao().observeRulePlaylists().first())
+        db.knowledgeDao().saveLyrics(LyricsEntity(5, body = "Oi"))
+        db.knowledgeDao().addPlay(PlayEntity(trackId = 5, title = "Antiga", artist = "Banda", album = "", at = 1, ms = 2, plays = 1))
+        assertEquals("Oi", db.knowledgeDao().lyrics(5)!!.body)
         LibraryRepository(db).editTrack(5, "Nova", "Banda", "")
         assertTrue(db.trackDao().byId(5)!!.localEdit)
         db.close()

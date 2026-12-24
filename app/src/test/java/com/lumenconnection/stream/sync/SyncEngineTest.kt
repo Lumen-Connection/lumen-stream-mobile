@@ -7,6 +7,7 @@ import com.lumenconnection.stream.config.PairedServer
 import com.lumenconnection.stream.util.TrackNaming
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.put
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -38,6 +39,9 @@ class SyncEngineTest {
     private var library = snapshot()
     private var libraryCode = 200
     private var fileMtime = "1"
+    /** Nulo: um computador anterior à 2.7. */
+    private var extras: String? = null
+    private var player: MockResponse = MockResponse(code = 404)
 
     private fun snapshot(mtime: Long = 1, tracks: String? = null) = """{"serverId":"pc","proto":1,"generatedAt":1,
         "playlists":[{"id":10,"name":"Rock","hasCoverImage":true,"sortMode":"title"}],
@@ -55,6 +59,8 @@ class SyncEngineTest {
                 return when {
                     path == "/v1/ping" -> MockResponse(body = """{"serverId":"pc","proto":1}""")
                     path == "/v1/library" -> MockResponse(code = libraryCode, body = library)
+                    path == "/v1/extras" && extras != null -> MockResponse(body = extras!!)
+                    path == "/v1/player" -> player
                     path == "/v1/push" -> MockResponse(body = """{"createdPlaylists":[],"skipped":[]}""")
                     path == "/v1/tracks/1/file" ->
                         MockResponse.Builder().addHeader("X-Lumen-Mtime", fileMtime).body(Buffer().write(audio)).build()
@@ -104,6 +110,60 @@ class SyncEngineTest {
         seen.clear()
         sync()
         assertFalse(paths().any { it.endsWith("/file") || it.endsWith("/cover") })
+    }
+
+    @Test
+    fun `som, letra, creditos, historico e pasta vem do computador`() = runBlocking {
+        library = snapshot().replace("\"name\":\"Rock\"", "\"name\":\"Rock\",\"folder\":\"Festa\"")
+        extras = """{"rev":"r1","facts":[{"trackId":1,"album":"Disco","genre":"Rock","year":1999,"bpm":120,"key":"8A","energy":70,"measured":true,
+            "codec":"FLAC","kbps":900,"futuro":1},{"trackId":2,"bpm":0}],"lyrics":[{"trackId":1,"body":"[00:01]Oi","translation":"Hi"}],
+            "credits":[{"trackId":1,"list":[{"role":"composer","name":"Rui"}]}],
+            "plays":[{"id":5,"trackId":1,"title":"Faixa #1","artist":"Banda","album":"","at":7,"ms":9000,"plays":1}]}"""
+        sync()
+        val dao = Graph.db.knowledgeDao()
+        val track = Graph.db.trackDao().byRemoteId(1)!!
+        assertEquals(listOf("Disco", "Rock", 1999), listOf(track.album, track.genre, track.year))
+        assertEquals(120, dao.facts().first { it.trackId == track.id }.bpm)
+        assertEquals("[00:01]Oi" to "Hi", dao.lyrics(track.id)!!.let { it.body to it.translation })
+        assertEquals("Rui", dao.credits(track.id)!!.list().single().name)
+        assertEquals(track.id, dao.playsSince(0).single().trackId)
+        val list = Graph.db.playlistDao().byRemoteId(10)!!
+        assertEquals("Festa", list.folder)
+
+        // O que a pessoa mudou aqui fica; o resto segue o computador.
+        Graph.library.setTranslation(track.id, "Olá")
+        Graph.db.playlistDao().setFolder(list.id, "Minha")
+        Graph.library.edit(mapOf(track.id to com.lumenconnection.stream.library.LibraryRepository.Change(genre = "Samba")))
+        extras = extras!!.replace("r1", "r2").replace("\"Disco\"", "\"Disco 2\"").replace("\"Rock\"", "\"Pop\"")
+        seen.clear()
+        sync()
+        assertEquals("r1", seen.single { it.url.encodedPath == "/v1/extras" }.headers["X-Lumen-Rev"])
+        val after = Graph.db.trackDao().byRemoteId(1)!!
+        assertEquals(listOf("Disco 2", "Samba"), listOf(after.album, after.genre))
+        assertEquals("Olá", dao.lyrics(track.id)!!.translation)
+        assertEquals("Minha", Graph.db.playlistDao().byRemoteId(10)!!.folder)
+        assertEquals("trocado inteiro, sem repetir", 1, dao.playsSince(0).size)
+
+        // Sem mudança lá, nada muda aqui.
+        extras = """{"rev":"r2","unchanged":true}"""
+        sync()
+        assertEquals(1, dao.playsSince(0).size)
+        assertEquals("[00:01]Oi", dao.lyrics(track.id)!!.body)
+    }
+
+    @Test
+    fun `controle remoto manda o comando e explica quando nao da`() = runBlocking {
+        assertEquals(RemoteControl.Problem.Old, RemoteControl.state().problem)
+        player = MockResponse(code = 403)
+        assertEquals(RemoteControl.Problem.Off, RemoteControl.state().problem)
+        player = MockResponse(body = """{"current":{"trackId":1,"title":"Faixa"},"playing":true,"positionMs":5,"durationMs":9,"novo":0}""")
+        assertEquals("Faixa", RemoteControl.state().value!!.current!!.title)
+        seen.clear()
+        assertNull(RemoteControl.send("play") { put("trackId", 1L) })
+        assertEquals("""{"cmd":"play","trackId":1}""", seen.single().body!!.utf8())
+        player = MockResponse(code = 401)
+        assertEquals(RemoteControl.Problem.Unpaired, RemoteControl.state().problem)
+        assertNull(Graph.settings.pairedServer.first())
     }
 
     @Test
