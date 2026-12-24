@@ -156,7 +156,7 @@ class LibraryScreensTest : ScreensBase() {
         // Experimentar leva à tela da novidade.
         tap(s(R.string.update_whats_new)); tap(s(R.string.news_try))
         compose.onNode(hasText(s(R.string.news_site))).assertDoesNotExist()
-        waitFor(s(R.string.remote_title))
+        waitFor(s(R.string.care_title))
     }
 
     @Test

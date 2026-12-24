@@ -2,8 +2,6 @@ package com.lumenconnection.stream.ui.screens
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,6 +11,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Album
 import androidx.compose.material.icons.rounded.Build
 import androidx.compose.material.icons.rounded.CheckCircle
@@ -82,7 +81,6 @@ enum class Gap(val title: Int, val hint: Int, val icon: ImageVector) {
 }
 
 /** Tudo o que falta na biblioteca, num lugar só, com o que fazer em cada caso. */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun CareScreen(onBack: () -> Unit, open: (String) -> Unit) = SettingsPage(stringResource(R.string.care_title), onBack) {
     val scope = rememberCoroutineScope()
@@ -114,23 +112,15 @@ fun CareScreen(onBack: () -> Unit, open: (String) -> Unit) = SettingsPage(string
         LumenButton(stringResource(R.string.care_review), { reviewing = true }, kind = ButtonKind.Soft)
     }
 
-    broken?.let { (repair, titles) ->
-        CareCard(Icons.Rounded.Build, R.string.repair_title, repair, R.string.care_repair_hint) {
-            LumenButton(stringResource(R.string.care_view), { open(Routes.REPAIR) }, kind = ButtonKind.Soft)
-        }
-        CareCard(Icons.Rounded.CleaningServices, R.string.titles_clean, titles, R.string.titles_clean_hint) {
-            LumenButton(stringResource(R.string.care_view), { cleaning = true }, kind = ButtonKind.Soft)
-        }
-    }
     gaps.forEach { (gap, list) ->
-        CareCard(gap.icon, gap.title, list.size, gap.hint) {
-            val what = when (gap) { Gap.Cover -> null; Gap.Info -> Finder.What.Info; Gap.Lyrics -> Finder.What.Lyrics }
+        val what = when (gap) { Gap.Cover -> null; Gap.Info -> Finder.What.Info; Gap.Lyrics -> Finder.What.Lyrics }
+        CareCard(gap.icon, gap.title, list.size, gap.hint, { open(Routes.care(gap)) }) {
             if (what != null) LumenButton(
                 stringResource(if (what == Finder.What.Info) R.string.care_fill else R.string.lyrics_find),
                 { if (if (what == Finder.What.Info) onlineInfo else onlineLyrics) start(what) else asking = what },
                 enabled = !running,
+                modifier = Modifier.padding(top = 10.dp),
             )
-            LumenButton(stringResource(R.string.care_view), { open(Routes.care(gap)) }, kind = ButtonKind.Soft)
         }
     }
     LumenCard {
@@ -141,6 +131,12 @@ fun CareScreen(onBack: () -> Unit, open: (String) -> Unit) = SettingsPage(string
                 Text(stringResource(R.string.care_sound_hint, facts.values.count { it.measured }, tracks.size), style = LumenText.small)
             }
         }
+    }
+
+    // Por último: a conta demora, e no alto estes cartões empurrariam os outros ao chegar.
+    broken?.let { (repair, titles) ->
+        CareCard(Icons.Rounded.Build, R.string.repair_title, repair, R.string.care_repair_hint, { open(Routes.REPAIR) })
+        CareCard(Icons.Rounded.CleaningServices, R.string.titles_clean, titles, R.string.titles_clean_hint, { cleaning = true })
     }
 
     asking?.let { what ->
@@ -155,22 +151,28 @@ fun CareScreen(onBack: () -> Unit, open: (String) -> Unit) = SettingsPage(string
     if (reviewing) ReviewDialog(suggestions) { reviewing = false }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/** O cartão inteiro abre a lista; `action` é o que dá para resolver sem abrir. */
 @Composable
-private fun CareCard(icon: ImageVector, title: Int, count: Int, hint: Int, actions: @Composable () -> Unit) = LumenCard {
+private fun CareCard(
+    icon: ImageVector,
+    title: Int,
+    count: Int,
+    hint: Int,
+    onOpen: () -> Unit,
+    action: @Composable () -> Unit = {},
+) = LumenCard(onClick = if (count > 0) onOpen else null) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Icon(if (count == 0) Icons.Rounded.CheckCircle else icon, null, tint = Lumen.colors.accentText)
         Column(Modifier.weight(1f)) {
             Text(stringResource(title), style = LumenText.body)
             Text(if (count == 0) stringResource(R.string.care_done) else stringResource(hint), style = LumenText.small)
         }
-        if (count > 0) Text("$count", style = LumenText.section)
+        if (count > 0) {
+            Text("$count", style = LumenText.section)
+            Icon(Icons.AutoMirrored.Rounded.KeyboardArrowRight, null, tint = Lumen.colors.muted)
+        }
     }
-    if (count > 0) FlowRow(
-        Modifier.padding(top = 10.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) { actions() }
+    if (count > 0) action()
 }
 
 @Composable
