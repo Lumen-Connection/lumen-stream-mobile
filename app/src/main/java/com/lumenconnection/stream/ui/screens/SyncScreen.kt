@@ -257,7 +257,7 @@ private fun Pairing() {
             ) {
                 servers.forEach { server ->
                     Choice(
-                        "${server.name} · ${server.host}",
+                        "${server.name} (${server.host})",
                         selected = address.isBlank() && server == selected,
                         onClick = { selected = server; address = "" },
                         icon = Icons.Rounded.Computer,

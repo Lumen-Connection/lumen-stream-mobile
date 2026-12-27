@@ -79,7 +79,7 @@ fun TrackRow(
         modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(Lumen.dimens.radiusSm))
-            .background(if (isCurrent || picked) c.accentSoft else Color.Transparent)
+            .background(if (picked) c.selected else if (isCurrent) c.accentSoft else Color.Transparent)
             .then(if (picking) Modifier.semantics { selected = picked } else Modifier)
             .combinedClickable(
                 onClickLabel = stringResource(if (picking) R.string.select_start else R.string.action_play),

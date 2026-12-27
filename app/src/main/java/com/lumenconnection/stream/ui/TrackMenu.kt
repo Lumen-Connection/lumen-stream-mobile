@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
@@ -33,6 +34,7 @@ import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -260,6 +262,8 @@ fun CheckRow(
     Checkbox(checked = checked, onCheckedChange = null)
     Text(
         label,
-        style = LumenText.body.copy(color = if (highlighted) Lumen.colors.accentText else Lumen.colors.text),
+        style = LumenText.body,
+        modifier = Modifier.weight(1f),
     )
+    if (highlighted) Icon(Icons.Rounded.WarningAmber, stringResource(R.string.import_doubtful), tint = Lumen.colors.danger, modifier = Modifier.size(20.dp))
 }

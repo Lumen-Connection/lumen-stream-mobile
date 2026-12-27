@@ -137,7 +137,7 @@ fun LinkNewsDialog(playlist: PlaylistEntity, url: String, onDismiss: () -> Unit)
                 Text(stringResource(R.string.link_news_hint), style = LumenText.small)
                 LazyColumn(Modifier.heightIn(max = 320.dp)) {
                     itemsIndexed(list, key = { i, _ -> i }) { i, song ->
-                        CheckRow(if (song.confident) song.label else "⚠ ${song.label}", song.approved, highlighted = !song.confident) { on ->
+                        CheckRow(song.label, song.approved, highlighted = !song.confident) { on ->
                             found = list.toMutableList().also { it[i] = song.copy(approved = on) }
                         }
                     }

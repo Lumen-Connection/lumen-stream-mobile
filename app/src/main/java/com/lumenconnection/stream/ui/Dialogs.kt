@@ -60,6 +60,7 @@ import com.lumenconnection.stream.media.LocalImport
 import com.lumenconnection.stream.player.PlayerController
 import com.lumenconnection.stream.ui.theme.Lumen
 import com.lumenconnection.stream.ui.theme.LumenText
+import com.lumenconnection.stream.ui.theme.onColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -222,13 +223,13 @@ internal fun ColumnScope.EditTrackFields(
         Box(
             Modifier.size(96.dp)
                 .clip(RoundedCornerShape(14.dp))
-                .background(gradientBrush(track.coverColor1, track.coverColor2))
+                .background(coverFill(track.coverColor1, track.coverColor2))
                 .selectable(selected = false, role = Role.Button, onClick = onPick)
                 .semantics { contentDescription = choose },
             contentAlignment = Alignment.Center,
         ) {
             if (cover.isBlank()) {
-                Icon(Icons.Rounded.Image, null, tint = Color.White.copy(alpha = 0.85f))
+                Icon(Icons.Rounded.Image, null, tint = onColor(coverFill(track.coverColor1, track.coverColor2)))
             } else {
                 AsyncImage(cover, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
             }
@@ -256,7 +257,7 @@ internal fun ColumnScope.EditTrackFields(
     Text(stringResource(R.string.song_edit_note), style = LumenText.small.copy(color = Lumen.colors.muted))
 }
 
-/** Criar ou editar uma playlist: nome e capa (imagem da galeria ou gradiente). */
+/** Criar ou editar uma playlist: nome e capa (imagem da galeria ou cor). */
 @Composable
 fun PlaylistDialog(
     playlist: PlaylistEntity? = null,
@@ -328,10 +329,10 @@ fun PlaylistDialog(
             LocalImport.GRADIENTS.forEachIndexed { i, pair ->
                 Swatch(
                     selected = image.isBlank() && pair == gradient,
-                    label = stringResource(R.string.playlist_gradient_n, i + 1),
+                    label = stringResource(R.string.playlist_color_n, i + 1),
                     onClick = { gradient = pair; image = "" },
                 ) {
-                    Box(Modifier.fillMaxSize().background(gradientBrush(pair.first, pair.second)))
+                    Box(Modifier.fillMaxSize().background(coverFill(pair.first, pair.second)))
                 }
             }
         }

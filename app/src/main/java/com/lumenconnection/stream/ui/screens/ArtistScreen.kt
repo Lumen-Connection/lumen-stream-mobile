@@ -46,7 +46,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -78,9 +77,10 @@ import com.lumenconnection.stream.ui.Selection
 import com.lumenconnection.stream.ui.SelectionBar
 import com.lumenconnection.stream.ui.SubpageHeader
 import com.lumenconnection.stream.ui.TrackRow
-import com.lumenconnection.stream.ui.gradientBrush
+import com.lumenconnection.stream.ui.coverFill
 import com.lumenconnection.stream.ui.theme.Lumen
 import com.lumenconnection.stream.ui.theme.LumenText
+import com.lumenconnection.stream.ui.theme.onColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
@@ -95,13 +95,14 @@ private const val TOP = 5
 @Composable
 fun ArtistPhoto(artist: Artists.Artist, modifier: Modifier = Modifier) {
     val cover = artist.cover
+    val fill = coverFill(cover?.coverColor1 ?: "#4aa8e8", cover?.coverColor2 ?: "#5d7fd4")
     Box(
         modifier
             .clip(CircleShape)
-            .background(gradientBrush(cover?.coverColor1 ?: "#4aa8e8", cover?.coverColor2 ?: "#5d7fd4")),
+            .background(fill),
         contentAlignment = Alignment.Center,
     ) {
-        Icon(Icons.Rounded.Person, null, tint = Color.White.copy(alpha = 0.85f), modifier = Modifier.fillMaxSize(0.5f))
+        Icon(Icons.Rounded.Person, null, tint = onColor(fill).copy(alpha = 0.85f), modifier = Modifier.fillMaxSize(0.5f))
         val image = artist.image.ifBlank { cover?.coverPath.orEmpty() }
         if (image.isNotBlank()) {
             AsyncImage(image, null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())

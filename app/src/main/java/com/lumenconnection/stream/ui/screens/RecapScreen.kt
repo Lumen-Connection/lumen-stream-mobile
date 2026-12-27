@@ -100,7 +100,7 @@ fun RecapScreen(onBack: () -> Unit) = SettingsPage(stringResource(R.string.recap
             listened(recap.ms),
             pluralStringResource(R.plurals.track_count, recap.songs, recap.songs),
             pluralStringResource(R.plurals.artist_count, recap.artistCount, recap.artistCount),
-        ).joinToString(" · ")
+        ).joinToString(", ")
         val poster = Cards.Poster(stringResource(R.string.poster_presents), period.name(locale), summary, stringResource(R.string.poster_anthem))
         LumenCard { Text(summary, style = LumenText.body) }
         LumenButton(
@@ -126,7 +126,7 @@ fun RecapScreen(onBack: () -> Unit) = SettingsPage(stringResource(R.string.recap
                         Text(name, style = LumenText.body)
                         Text(listened(m.ms), style = LumenText.small)
                     }
-                    IconAction(Icons.Rounded.PlayArrow, stringResource(R.string.action_play) + " " + name, tint = Lumen.colors.accentText) { play() }
+                    IconAction(Icons.Rounded.PlayArrow, stringResource(R.string.action_play) + " " + name) { play() }
                 }
             }
         }
@@ -138,7 +138,7 @@ private fun TopList(title: String, list: List<Top>, artist: Boolean) = LumenCard
     Text(title, style = LumenText.section)
     list.forEachIndexed { i, t ->
         Row(Modifier.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("${i + 1}", style = LumenText.body.copy(color = Lumen.colors.accentText), modifier = Modifier.widthIn(min = 24.dp))
+            Text("${i + 1}", style = LumenText.body.copy(color = Lumen.colors.muted), modifier = Modifier.widthIn(min = 24.dp))
             Column(Modifier.weight(1f)) {
                 Text(t.name, style = LumenText.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 if (artist && t.artist.isNotBlank()) Text(t.artist, style = LumenText.small, maxLines = 1, overflow = TextOverflow.Ellipsis)

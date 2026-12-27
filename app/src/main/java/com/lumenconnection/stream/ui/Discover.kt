@@ -222,7 +222,7 @@ fun ThisTimeBanner(plays: List<PlayEntity>?, modifier: Modifier = Modifier) {
     val name = stringResource(R.string.this_time_name, year)
     LumenCard(modifier, onClick = { scope.launch { playMemory(ids, name) } }) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Icon(Icons.Rounded.History, null, tint = Lumen.colors.accentText)
+            Icon(Icons.Rounded.History, null, tint = Lumen.colors.muted)
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.this_time_title, year), style = LumenText.body)
                 Text(stringResource(R.string.this_time_hint), style = LumenText.small)

@@ -119,13 +119,14 @@ fun CareScreen(onBack: () -> Unit, open: (String) -> Unit) = SettingsPage(string
                 stringResource(if (what == Finder.What.Info) R.string.care_fill else R.string.lyrics_find),
                 { if (if (what == Finder.What.Info) onlineInfo else onlineLyrics) start(what) else asking = what },
                 enabled = !running,
+                kind = ButtonKind.Soft,
                 modifier = Modifier.padding(top = 10.dp),
             )
         }
     }
     LumenCard {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-            Icon(Icons.Rounded.GraphicEq, null, tint = Lumen.colors.accentText)
+            Icon(Icons.Rounded.GraphicEq, null, tint = Lumen.colors.muted)
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.care_sound), style = LumenText.body)
                 Text(stringResource(R.string.care_sound_hint, facts.values.count { it.measured }, tracks.size), style = LumenText.small)
@@ -162,7 +163,7 @@ private fun CareCard(
     action: @Composable () -> Unit = {},
 ) = LumenCard(onClick = if (count > 0) onOpen else null) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Icon(if (count == 0) Icons.Rounded.CheckCircle else icon, null, tint = Lumen.colors.accentText)
+        Icon(if (count == 0) Icons.Rounded.CheckCircle else icon, null, tint = if (count == 0) Lumen.colors.accentText else Lumen.colors.muted)
         Column(Modifier.weight(1f)) {
             Text(stringResource(title), style = LumenText.body)
             Text(if (count == 0) stringResource(R.string.care_done) else stringResource(hint), style = LumenText.small)
@@ -248,13 +249,13 @@ internal fun ReviewDialog(list: List<Finder.Suggestion>, onDismiss: () -> Unit) 
                 ) {
                     Checkbox(on, onCheckedChange = null)
                     Column {
-                        Text("${s.track.title} · ${s.track.artist}", style = LumenText.body)
+                        Text("${s.track.title}, ${s.track.artist}", style = LumenText.body)
                         val c = Finder.change(s, replace)
                         val parts = listOfNotNull(c.title, c.artist, c.album, c.year?.toString(), c.genre) +
                             listOfNotNull(s.found.credits.size.takeIf { it > 0 }?.let { pluralStringResource(R.plurals.credit_count, it, it) })
                         Text(
-                            if (parts.isEmpty()) stringResource(R.string.review_nothing) else "→ " + parts.joinToString(" · "),
-                            style = LumenText.small.copy(color = Lumen.colors.accentText),
+                            if (parts.isEmpty()) stringResource(R.string.review_nothing) else parts.joinToString(", "),
+                            style = LumenText.small.copy(color = Lumen.colors.text),
                         )
                         if (!s.found.sure) Text(stringResource(R.string.review_unsure), style = LumenText.label.copy(color = Lumen.colors.danger))
                     }

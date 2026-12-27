@@ -591,7 +591,7 @@ object PlayerController {
                         else Uri.parse(track.coverPath)
                     )
                 } else {
-                    GradientArtwork.forColors(track.coverColor1, track.coverColor2)?.let {
+                    PlainArtwork.forColors(track.coverColor1, track.coverColor2)?.let {
                         setArtworkData(it, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
                     }
                 }

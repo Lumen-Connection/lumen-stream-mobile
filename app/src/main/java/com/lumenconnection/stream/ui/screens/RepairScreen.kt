@@ -119,9 +119,9 @@ fun RepairScreen(onBack: () -> Unit) {
                                 Column(Modifier.weight(1f)) {
                                     Text(t.title, style = LumenText.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                     val plays = pluralStringResource(R.plurals.plays_count, t.playCount, t.playCount)
-                                    Text("${t.artist} · ${formatDuration(t.durationMs)} · $plays", style = LumenText.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text("${t.artist}, ${formatDuration(t.durationMs)}, $plays", style = LumenText.small, maxLines = 1, overflow = TextOverflow.Ellipsis)
                                 }
-                                if (i == 0) Text(stringResource(R.string.repair_keeps), style = LumenText.label.copy(color = Lumen.colors.accentText))
+                                if (i == 0) Text(stringResource(R.string.repair_keeps), style = LumenText.label)
                             }
                         }
                         LumenButton(

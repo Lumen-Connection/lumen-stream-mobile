@@ -47,7 +47,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -72,9 +71,10 @@ import com.lumenconnection.stream.ui.LumenCard
 import com.lumenconnection.stream.ui.Routes
 import com.lumenconnection.stream.ui.SectionTitle
 import com.lumenconnection.stream.ui.formatDuration
-import com.lumenconnection.stream.ui.gradientBrush
+import com.lumenconnection.stream.ui.coverFill
 import com.lumenconnection.stream.ui.theme.Lumen
 import com.lumenconnection.stream.ui.theme.LumenText
+import com.lumenconnection.stream.ui.theme.onColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -246,11 +246,11 @@ private fun RemoteCover(song: RemoteSongDto, modifier: Modifier) {
         value = withContext(Dispatchers.Default) { BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap() }
     }
     Box(
-        modifier.clip(RoundedCornerShape(Lumen.dimens.radius)).background(gradientBrush(song.coverColor1, song.coverColor2)),
+        modifier.clip(RoundedCornerShape(Lumen.dimens.radius)).background(coverFill(song.coverColor1, song.coverColor2)),
         contentAlignment = Alignment.Center,
     ) {
         val image = art
-        if (image == null) Icon(Icons.Rounded.MusicNote, null, tint = Color.White, modifier = Modifier.size(56.dp))
+        if (image == null) Icon(Icons.Rounded.MusicNote, null, tint = onColor(coverFill(song.coverColor1, song.coverColor2)), modifier = Modifier.size(56.dp))
         else Image(image, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
     }
 }

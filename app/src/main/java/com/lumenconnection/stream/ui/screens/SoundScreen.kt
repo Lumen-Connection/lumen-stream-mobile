@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
@@ -27,8 +29,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -136,7 +136,7 @@ private fun Presets(settings: SoundSettings, onChange: (SoundSettings) -> Unit) 
     Text(stringResource(R.string.sound_presets), style = LumenText.small, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box {
-            LumenButton("$current ▾", { open = true }, kind = ButtonKind.Soft)
+            LumenButton(current, { open = true }, kind = ButtonKind.Soft, icon = Icons.Rounded.ArrowDropDown)
             DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
                 @Composable
                 fun item(name: String, gains: List<Float>) = DropdownMenuItem(
@@ -209,7 +209,7 @@ private fun EqGraph(gains: List<Float>, onDrag: (Int, Float) -> Unit, onDone: ()
                     lineTo(points.last().x, bottom)
                     close()
                 }
-                drawPath(fill, Brush.verticalGradient(listOf(c.accent.copy(alpha = 0.55f), Color.Transparent), endY = bottom))
+                drawPath(fill, c.accent.copy(alpha = 0.18f))
                 val line = Path().apply {
                     moveTo(points.first().x, points.first().y)
                     points.drop(1).forEach { lineTo(it.x, it.y) }

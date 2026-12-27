@@ -85,36 +85,37 @@ import com.lumenconnection.stream.library.TrackEntity
 import com.lumenconnection.stream.ui.theme.Lumen
 import com.lumenconnection.stream.ui.theme.LumenText
 import com.lumenconnection.stream.ui.theme.colorFromHex
+import com.lumenconnection.stream.ui.theme.mix
+import com.lumenconnection.stream.ui.theme.onColor
 import java.util.Locale
 
 // --- Capas -------------------------------------------------------------------
 
-/** Gradiente diagonal das capas sem imagem, com as duas cores guardadas no banco. */
-fun gradientBrush(c1: String, c2: String): Brush = Brush.linearGradient(
-    listOf(colorFromHex(c1) ?: Color.Gray, colorFromHex(c2) ?: Color.DarkGray)
-)
+/** Cor chapada das capas sem imagem: o meio-termo das duas cores guardadas no banco. */
+fun coverFill(c1: String, c2: String): Color = mix(colorFromHex(c1) ?: Color.Gray, colorFromHex(c2) ?: Color.DarkGray, 0.5f)
 
 /** Capa da faixa; preenche o espaço dado pelo [modifier]. */
 @Composable
 fun TrackCover(track: TrackEntity, modifier: Modifier = Modifier, radius: Dp = 8.dp) {
+    val fill = coverFill(track.coverColor1, track.coverColor2)
     Box(
         modifier
             .clip(RoundedCornerShape(radius))
-            .background(gradientBrush(track.coverColor1, track.coverColor2)),
+            .background(fill),
         contentAlignment = Alignment.Center,
     ) {
         Icon(
             Icons.Rounded.MusicNote,
             contentDescription = null,
-            tint = Color.White.copy(alpha = 0.55f),
+            tint = onColor(fill).copy(alpha = 0.7f),
             modifier = Modifier.fillMaxSize(0.42f),
         )
-        // Por cima do gradiente: enquanto carrega, ou se o arquivo sumiu, ele aparece.
+        // Por cima da cor: enquanto carrega, ou se o arquivo sumiu, ele aparece.
         if (track.coverPath.isNotBlank()) CoverImage(track.coverPath)
     }
 }
 
-/** Capa de playlist: imagem própria, mosaico das quatro primeiras faixas ou gradiente. */
+/** Capa de playlist: imagem própria, mosaico das quatro primeiras faixas ou cor. */
 @Composable
 fun PlaylistCover(
     playlist: PlaylistEntity,
@@ -125,7 +126,7 @@ fun PlaylistCover(
     Box(
         modifier
             .clip(RoundedCornerShape(radius))
-            .background(gradientBrush(playlist.coverColor1, playlist.coverColor2)),
+            .background(coverFill(playlist.coverColor1, playlist.coverColor2)),
     ) {
         when {
             playlist.coverImagePath.isNotBlank() -> CoverImage(playlist.coverImagePath)
@@ -137,7 +138,7 @@ fun PlaylistCover(
                                 Modifier
                                     .weight(1f)
                                     .fillMaxHeight()
-                                    .background(gradientBrush(tile.coverColor1, tile.coverColor2)),
+                                    .background(coverFill(tile.coverColor1, tile.coverColor2)),
                             ) { if (tile.coverPath.isNotBlank()) CoverImage(tile.coverPath) }
                         }
                     }
@@ -345,10 +346,10 @@ fun EmptyState(
             Modifier
                 .size(72.dp)
                 .clip(CircleShape)
-                .background(Lumen.colors.accentSoft),
+                .background(Lumen.colors.hover),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, null, tint = Lumen.colors.accentText, modifier = Modifier.size(34.dp))
+            Icon(icon, null, tint = Lumen.colors.muted, modifier = Modifier.size(34.dp))
         }
         Spacer(Modifier.height(16.dp))
         Text(title, style = LumenText.section, textAlign = TextAlign.Center)
@@ -379,7 +380,7 @@ fun LumenCard(
             .fillMaxWidth()
             .clip(shape)
             .background(Lumen.colors.card)
-            .border(Lumen.dimens.border, Lumen.colors.border, shape)
+            .border(Lumen.dimens.border, Lumen.colors.cardLine, shape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
             .padding(Lumen.dimens.margin),
         content = content,
@@ -449,7 +450,7 @@ fun IconAction(
     }
 }
 
-/** Opção de uma escolha entre várias. A selecionada se distingue também pelo peso. */
+/** Opção de uma escolha entre várias. O peso não muda ao escolher: as vizinhas sairiam do lugar. */
 @Composable
 fun Choice(
     label: String,
@@ -459,13 +460,13 @@ fun Choice(
     icon: ImageVector? = null,
 ) {
     val c = Lumen.colors
-    val ink = if (selected) c.accentText else c.text
+    val ink = if (selected) c.text else c.muted
     Row(
         modifier
             .heightIn(min = 40.dp)
             .clip(CircleShape)
-            .background(if (selected) c.accentSoft else c.card)
-            .border(Lumen.dimens.border, if (selected) c.accentText else c.border, CircleShape)
+            .background(if (selected) c.selected else c.card)
+            .border(Lumen.dimens.border, if (!selected) c.border else if (c.cardLine == Color.Transparent) c.selected else c.text, CircleShape)
             .selectable(selected, role = Role.RadioButton, onClick = onClick)
             .padding(horizontal = 14.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -474,10 +475,7 @@ fun Choice(
         if (icon != null) Icon(icon, null, tint = ink, modifier = Modifier.size(18.dp))
         Text(
             label,
-            style = LumenText.small.copy(
-                color = ink,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            ),
+            style = LumenText.small.copy(color = ink, fontWeight = FontWeight.Medium),
             maxLines = 1,
         )
     }

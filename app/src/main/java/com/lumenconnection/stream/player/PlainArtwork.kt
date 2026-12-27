@@ -1,22 +1,17 @@
 package com.lumenconnection.stream.player
 
 import android.graphics.Bitmap
-import android.graphics.Canvas
-import android.graphics.LinearGradient
-import android.graphics.Paint
-import android.graphics.Shader
 import androidx.collection.LruCache
+import androidx.core.graphics.ColorUtils
 import java.io.ByteArrayOutputStream
 
 /**
- * Gera a arte de capa da notificação a partir do gradiente da faixa.
+ * Gera a capa da notificação e da tela de bloqueio para a faixa sem imagem.
  *
- * O desktop entrega ao SMTC do Windows a mesma imagem de gradiente que mostra na
- * interface; aqui o equivalente vai para a notificação e a tela de bloqueio. Sem
- * isso, a faixa apareceria sem capa nenhuma, já que a biblioteca não guarda arte
- * embutida (o desktop também não lê tags).
+ * É a mesma cor chapada que a interface mostra; sem isso, a faixa apareceria
+ * sem capa nenhuma.
  */
-object GradientArtwork {
+object PlainArtwork {
 
     private const val SIZE = 512
     private val cache = LruCache<String, ByteArray>(16)
@@ -29,16 +24,7 @@ object GradientArtwork {
         val c2 = parseColor(hex2) ?: return null
 
         val bitmap = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888)
-        val canvas = Canvas(bitmap)
-        val paint = Paint().apply {
-            isAntiAlias = true
-            // Diagonal, como o qlineargradient(x1:0,y1:0,x2:1,y2:1) do desktop.
-            shader = LinearGradient(
-                0f, 0f, SIZE.toFloat(), SIZE.toFloat(),
-                c1, c2, Shader.TileMode.CLAMP,
-            )
-        }
-        canvas.drawRect(0f, 0f, SIZE.toFloat(), SIZE.toFloat(), paint)
+        bitmap.eraseColor(ColorUtils.blendARGB(c1, c2, 0.5f))
 
         val bytes = ByteArrayOutputStream().use { out ->
             bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)

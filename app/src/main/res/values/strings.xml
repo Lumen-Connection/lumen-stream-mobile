@@ -82,7 +82,7 @@
     <string name="playlist_edit">Edit playlist</string>
     <string name="playlist_empty">Empty playlist</string>
     <string name="playlist_empty_hint">Use “Add to playlist” in the menu of any song.</string>
-    <string name="playlist_gradient_n">Gradient %1$d</string>
+    <string name="playlist_color_n">Color %1$d</string>
     <string name="playlist_name">Playlist name</string>
     <string name="playlist_name_taken">There is already a playlist with that name.</string>
     <string name="playlist_new">New playlist</string>
@@ -177,6 +177,7 @@
     <string name="format_video">Video (best quality)</string>
     <string name="format_video_720">Video (up to 720p)</string>
     <string name="import_all_set">Uncheck anything you do not want to download.</string>
+    <string name="import_doubtful">May be wrong</string>
     <string name="import_error">Could not read that playlist. Check the link and that the playlist is public.</string>
     <string name="import_fetching">Reading the playlist…</string>
     <string name="import_imported_playlist">Imported playlist</string>
@@ -187,8 +188,8 @@
     <string name="import_no_songs">No songs found in that playlist.</string>
     <string name="import_playlist">Import playlist</string>
     <plurals name="import_review">
-        <item quantity="one">Check the list: %1$d song marked with ⚠ may be wrong. Uncheck anything you do not want.</item>
-        <item quantity="other">Check the list: %1$d songs marked with ⚠ may be wrong. Uncheck anything you do not want.</item>
+        <item quantity="one">Check the list: %1$d song with a warning may be wrong. Uncheck anything you do not want.</item>
+        <item quantity="other">Check the list: %1$d songs with a warning may be wrong. Uncheck anything you do not want.</item>
     </plurals>
     <string name="import_review_action">See the playlist songs</string>
     <string name="notif_channel_downloads">Downloads</string>
@@ -254,7 +255,7 @@
     <string name="appearance_accent_cover">Colour from the cover</string>
     <string name="appearance_accent_cover_hint">The accent follows the song that is playing.</string>
     <string name="appearance_accent_custom">Your colour, like #3b82f6</string>
-    <string name="appearance_accent_hint">Buttons, bars and selected items.</string>
+    <string name="appearance_accent_hint">Buttons, bars and the song that is playing.</string>
     <string name="appearance_accent_theme">Theme colour</string>
     <string name="appearance_dark_themes">Dark themes (%1$d)</string>
     <string name="appearance_light_themes">Light themes (%1$d)</string>
@@ -314,7 +315,7 @@
     <string name="sync_searching">Looking on the network…</string>
     <string name="sync_step_choose">2. Pick the computer</string>
     <string name="sync_step_pc">1. Turn it on at the computer</string>
-    <string name="sync_step_pc_body">In Volumen on the computer, open Settings › Music and phone and turn on phone sync. A PIN will appear.</string>
+    <string name="sync_step_pc_body">In Volumen on the computer, open Settings, Music and phone, and turn on phone sync. A PIN will appear.</string>
     <string name="sync_step_pin">3. Type the PIN</string>
     <string name="sync_summary">Bring playlists, likes and songs</string>
     <string name="sync_title">Sync with your computer</string>
@@ -324,7 +325,7 @@
     <!-- Ajuda -->
     <string name="help_403_body">YouTube rejects an outdated yt-dlp. The app updates it and retries once on its own; if it keeps failing, wait a few minutes and try again.</string>
     <string name="help_403_title">Access denied (403)</string>
-    <string name="help_convert_body">In Download › Convert files you can change the format of audio, video and images, turn a video into a GIF, extract its sound or join photos into a PDF. Everything happens on the device and the original file stays as it is. Long videos take a while and use battery.</string>
+    <string name="help_convert_body">In the Download tab, under Convert files, you can change the format of audio, video and images, turn a video into a GIF, extract its sound or join photos into a PDF. Everything happens on the device and the original file stays as it is. Long videos take a while and use battery.</string>
     <string name="help_edit_body">Long-press the song (or tap “⋮”) and choose Edit song. You can change the name, artist and cover. It applies to Volumen on this phone: the file and the computer don\'t change, and syncing won\'t undo your edit.</string>
     <string name="help_edit_title">Edit song and cover</string>
     <string name="help_convert_title">Converter</string>
@@ -359,7 +360,7 @@
     <string name="update_installing">Installing version %1$s… confirm on the system screen.</string>
     <string name="update_later">Later</string>
     <string name="update_now">Update</string>
-    <string name="update_privacy">Only queries the public GitHub releases page. None of your data is sent. Downloads are checked with SHA-256, and Android only installs them if the signature matches.</string>
+    <string name="update_privacy">Only checks the Volumen page on GitHub and sends none of your data. The file is verified before installing.</string>
     <string name="update_section">App updates</string>
     <string name="update_skip">Skip this version</string>
     <string name="update_to">Update to %1$s</string>
@@ -530,9 +531,9 @@
     <string name="help_artists_title">Artists</string>
     <string name="help_artists_body">Songs with more than one artist show up under each of them. If a name was split or joined by mistake, open the artist and use the “⋮” menu. It can be undone and the files don\'t change.</string>
     <string name="help_rules_title">Playlists that update themselves</string>
-    <string name="help_rules_body">In Library › Playlists, create one with rules: genre, year, plays and more. To follow a YouTube or Spotify playlist, open yours and choose Follow a link in the “⋮” menu.</string>
+    <string name="help_rules_body">In the Library, under Playlists, create one with rules: genre, year, plays and more. To follow a YouTube or Spotify playlist, open yours and choose Follow a link in the “⋮” menu.</string>
     <string name="help_repair_title">A song disappeared or shows twice</string>
-    <string name="help_repair_body">In Library › Songs, open the “⋮” menu and choose Repair library.</string>
+    <string name="help_repair_body">In the Library, under Songs, open the “⋮” menu and choose Repair library.</string>
     <string name="help_backup_title">Switching phones</string>
     <string name="help_backup_body">In Settings, make a backup and restore it on the new phone. Copy the song files separately, then use Repair library to find them. Songs from the computer come back when you sync.</string>
     <plurals name="songs_changed">
@@ -641,7 +642,7 @@
     <string name="care_review">Review</string>
     <string name="care_stop">Stop</string>
     <string name="care_done">All good</string>
-    <string name="care_progress">%1$d of %2$d · %3$d found</string>
+    <string name="care_progress">%1$d of %2$d, %3$d found</string>
     <string name="care_sound">Measured sound</string>
     <string name="care_sound_hint">%1$d of %2$d songs. Your computer measures tempo, key and silence, and syncing brings them.</string>
     <string name="review_replace">Also replace what is already filled in</string>

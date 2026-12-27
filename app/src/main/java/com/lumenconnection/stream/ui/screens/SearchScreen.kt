@@ -40,7 +40,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -160,7 +159,7 @@ private fun VideoCover(video: MediaItem) = Box(
     Modifier.size(Lumen.dimens.cover).clip(RoundedCornerShape(8.dp)).background(Lumen.colors.hover),
     contentAlignment = Alignment.Center,
 ) {
-    Icon(Icons.Rounded.VideoLibrary, null, tint = Lumen.colors.accentText)
+    Icon(Icons.Rounded.VideoLibrary, null, tint = Lumen.colors.muted)
     AsyncImage(
         video.thumbnailUrl ?: video.contentUri,
         contentDescription = null,

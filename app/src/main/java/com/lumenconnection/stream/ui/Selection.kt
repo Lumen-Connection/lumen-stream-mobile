@@ -106,7 +106,7 @@ fun SelectionBar(selection: Selection, tracks: List<TrackEntity>) {
             .fillMaxWidth()
             .padding(horizontal = 8.dp, vertical = 4.dp)
             .clip(RoundedCornerShape(Lumen.dimens.radiusSm))
-            .background(c.accentSoft),
+            .background(c.selected),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         IconAction(Icons.Rounded.Close, stringResource(R.string.select_stop), tint = c.text) { selection.stop() }

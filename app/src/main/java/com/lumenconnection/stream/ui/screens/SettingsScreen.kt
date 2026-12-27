@@ -128,7 +128,7 @@ fun SettingsScreen(onBack: () -> Unit, open: (String) -> Unit) {
 @Composable
 fun LinkCard(icon: ImageVector, title: Int, subtitle: String, onClick: () -> Unit) = LumenCard(onClick = onClick) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        Icon(icon, null, tint = Lumen.colors.accentText)
+        Icon(icon, null, tint = Lumen.colors.muted)
         Column(Modifier.weight(1f)) {
             Text(stringResource(title), style = LumenText.body)
             Text(subtitle, style = LumenText.small)
