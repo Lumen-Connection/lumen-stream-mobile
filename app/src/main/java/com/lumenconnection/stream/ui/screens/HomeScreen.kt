@@ -72,10 +72,10 @@ import com.lumenconnection.stream.ui.UpdateBanner
 import com.lumenconnection.stream.ui.formatDuration
 import com.lumenconnection.stream.ui.theme.Lumen
 import com.lumenconnection.stream.ui.theme.LumenText
+import com.lumenconnection.stream.ui.theme.onColor
 import com.lumenconnection.stream.util.Greeting
 import java.util.Calendar
 import kotlin.random.Random
-import kotlinx.coroutines.flow.map
 
 private const val SHELF = 12
 
@@ -141,9 +141,9 @@ fun HomeScreen(open: (String) -> Unit) {
                     add { m ->
                         Shortcut(stringResource(R.string.library_liked), { open(Routes.LIKED) }, m) {
                             Box(
-                                Modifier.size(52.dp).background(Lumen.colors.accent),
+                                Modifier.size(52.dp).background(Lumen.colors.tile),
                                 contentAlignment = Alignment.Center,
-                            ) { Icon(Icons.Rounded.Favorite, null, tint = Lumen.colors.onAccent) }
+                            ) { Icon(Icons.Rounded.Favorite, null, tint = onColor(Lumen.colors.tile)) }
                         }
                     }
                     playlists.take(TILES - 1).forEach { playlist ->
@@ -297,7 +297,7 @@ fun ContinueFromDesktop(modifier: Modifier = Modifier) {
             Column(Modifier.weight(1f)) {
                 Text(
                     stringResource(R.string.sync_continue_title),
-                    style = LumenText.label.copy(color = Lumen.colors.accentText),
+                    style = LumenText.label,
                 )
                 Text(here.title, style = LumenText.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(

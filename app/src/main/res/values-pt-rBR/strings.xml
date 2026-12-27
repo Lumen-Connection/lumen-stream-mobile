@@ -81,7 +81,7 @@
     <string name="playlist_edit">Editar playlist</string>
     <string name="playlist_empty">Playlist vazia</string>
     <string name="playlist_empty_hint">Use “Adicionar à playlist” no menu de qualquer música.</string>
-    <string name="playlist_gradient_n">Gradiente %1$d</string>
+    <string name="playlist_color_n">Cor %1$d</string>
     <string name="playlist_name">Nome da playlist</string>
     <string name="playlist_name_taken">Já existe uma playlist com esse nome.</string>
     <string name="playlist_new">Nova playlist</string>
@@ -176,6 +176,7 @@
     <string name="format_video">Vídeo (melhor qualidade)</string>
     <string name="format_video_720">Vídeo (até 720p)</string>
     <string name="import_all_set">Desmarque o que não quiser baixar.</string>
+    <string name="import_doubtful">Pode estar errada</string>
     <string name="import_error">Não consegui ler essa playlist. Confira o link e se ela é pública.</string>
     <string name="import_fetching">Lendo a playlist…</string>
     <string name="import_imported_playlist">Playlist importada</string>
@@ -186,8 +187,8 @@
     <string name="import_no_songs">Nenhuma música encontrada nessa playlist.</string>
     <string name="import_playlist">Importar playlist</string>
     <plurals name="import_review">
-        <item quantity="one">Confira a lista: %1$d música marcada com ⚠ pode estar errada. Desmarque o que não quiser.</item>
-        <item quantity="other">Confira a lista: %1$d músicas marcadas com ⚠ podem estar erradas. Desmarque o que não quiser.</item>
+        <item quantity="one">Confira a lista: %1$d música com aviso pode estar errada. Desmarque o que não quiser.</item>
+        <item quantity="other">Confira a lista: %1$d músicas com aviso podem estar erradas. Desmarque o que não quiser.</item>
     </plurals>
     <string name="import_review_action">Ver músicas da playlist</string>
     <string name="notif_channel_downloads">Downloads</string>
@@ -253,7 +254,7 @@
     <string name="appearance_accent_cover">Cor da capa</string>
     <string name="appearance_accent_cover_hint">O destaque acompanha a música que está tocando.</string>
     <string name="appearance_accent_custom">Sua cor, como #3b82f6</string>
-    <string name="appearance_accent_hint">Botões, barras e itens selecionados.</string>
+    <string name="appearance_accent_hint">Botões, barras e a música que está tocando.</string>
     <string name="appearance_accent_theme">Cor do tema</string>
     <string name="appearance_dark_themes">Temas escuros (%1$d)</string>
     <string name="appearance_light_themes">Temas claros (%1$d)</string>
@@ -311,7 +312,7 @@
     <string name="sync_searching">Procurando na rede…</string>
     <string name="sync_step_choose">2. Escolha o computador</string>
     <string name="sync_step_pc">1. Ligue no computador</string>
-    <string name="sync_step_pc_body">No Volumen do computador, abra Configurações › Música e celular e ligue a sincronização com o celular. Um PIN vai aparecer.</string>
+    <string name="sync_step_pc_body">No Volumen do computador, abra Configurações, Música e celular, e ligue a sincronização com o celular. Um PIN vai aparecer.</string>
     <string name="sync_step_pin">3. Digite o PIN</string>
     <string name="sync_summary">Traga playlists, curtidas e músicas</string>
     <string name="sync_title">Sincronizar com o computador</string>
@@ -321,7 +322,7 @@
     <!-- Ajuda -->
     <string name="help_403_body">O YouTube recusa um yt-dlp desatualizado. O app atualiza e tenta de novo sozinho; se continuar falhando, espere alguns minutos e tente outra vez.</string>
     <string name="help_403_title">Acesso negado (403)</string>
-    <string name="help_convert_body">Em Download › Converter arquivos, você troca o formato de áudio, vídeo e imagem, faz GIF de um vídeo, tira o som dele ou junta fotos num PDF. Tudo acontece no aparelho, e o arquivo original não muda. Vídeo longo demora e gasta bateria.</string>
+    <string name="help_convert_body">Na aba Baixar, em Converter arquivos, você troca o formato de áudio, vídeo e imagem, faz GIF de um vídeo, tira o som dele ou junta fotos num PDF. Tudo acontece no aparelho, e o arquivo original não muda. Vídeo longo demora e gasta bateria.</string>
     <string name="help_edit_body">Toque e segure a música (ou no “⋮”) e escolha Editar música. Dá para trocar nome, artista e capa. Vale para o Volumen deste celular: o arquivo e o computador não mudam, e a sincronização não desfaz o que você editou.</string>
     <string name="help_edit_title">Editar música e capa</string>
     <string name="help_convert_title">Conversor</string>
@@ -356,7 +357,7 @@
     <string name="update_installing">Instalando a versão %1$s… confirme na tela do sistema.</string>
     <string name="update_later">Depois</string>
     <string name="update_now">Atualizar</string>
-    <string name="update_privacy">Só consulta a página pública de releases no GitHub. Nenhum dado seu é enviado. O download é conferido por SHA-256, e o Android só instala se a assinatura for a mesma.</string>
+    <string name="update_privacy">Consulta só a página do Volumen no GitHub e não envia nenhum dado seu. O arquivo é conferido antes de instalar.</string>
     <string name="update_section">Atualizações do app</string>
     <string name="update_skip">Pular esta versão</string>
     <string name="update_to">Atualizar para %1$s</string>
@@ -527,9 +528,9 @@
     <string name="help_artists_title">Artistas</string>
     <string name="help_artists_body">Música com mais de um artista aparece em todos eles. Se um nome foi separado ou juntado errado, abra o artista e use o “⋮”. Dá para desfazer, e os arquivos não mudam.</string>
     <string name="help_rules_title">Playlists que se atualizam</string>
-    <string name="help_rules_body">Em Biblioteca › Playlists, crie uma por regras: gênero, ano, reproduções e mais. Para seguir uma playlist do YouTube ou do Spotify, abra a sua e escolha Acompanhar um link no “⋮”.</string>
+    <string name="help_rules_body">Na Biblioteca, em Playlists, crie uma por regras: gênero, ano, reproduções e mais. Para seguir uma playlist do YouTube ou do Spotify, abra a sua e escolha Acompanhar um link no “⋮”.</string>
     <string name="help_repair_title">Uma música sumiu ou está repetida</string>
-    <string name="help_repair_body">Em Biblioteca › Músicas, abra o “⋮” e escolha Reparar biblioteca.</string>
+    <string name="help_repair_body">Na Biblioteca, em Músicas, abra o “⋮” e escolha Reparar biblioteca.</string>
     <string name="help_backup_title">Trocar de celular</string>
     <string name="help_backup_body">Em Ajustes, faça um backup e restaure no celular novo. Copie os arquivos das músicas à parte e use Reparar biblioteca para achá-los. As que vieram do computador voltam na sincronização.</string>
     <plurals name="songs_changed">
@@ -638,7 +639,7 @@
     <string name="care_review">Conferir</string>
     <string name="care_stop">Parar</string>
     <string name="care_done">Tudo certo</string>
-    <string name="care_progress">%1$d de %2$d · %3$d encontradas</string>
+    <string name="care_progress">%1$d de %2$d, %3$d encontradas</string>
     <string name="care_sound">Som medido</string>
     <string name="care_sound_hint">%1$d de %2$d músicas. O computador mede ritmo, tom e silêncios, e a sincronização traz.</string>
     <string name="review_replace">Trocar também o que já está preenchido</string>

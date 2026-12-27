@@ -61,8 +61,8 @@ class ScreensTest : ScreensBase() {
             val dao = Graph.downloads.downloadDao()
             dao.insertAll(
                 listOf(
-                    DownloadTask(url = file("praia.mov"), title = "praia.mov → GIF", format = "CONVERT:gif:480:12", status = DownloadStatus.RUNNING, progress = 0.6f),
-                    DownloadTask(url = file("mudo.mp4"), title = "mudo.mp4 → MP3", format = "CONVERT:mp3", status = DownloadStatus.FAILED, error = "Output file does not contain any stream"),
+                    DownloadTask(url = file("praia.mov"), title = "praia.mov (GIF)", format = "CONVERT:gif:480:12", status = DownloadStatus.RUNNING, progress = 0.6f),
+                    DownloadTask(url = file("mudo.mp4"), title = "mudo.mp4 (MP3)", format = "CONVERT:mp3", status = DownloadStatus.FAILED, error = "Output file does not contain any stream"),
                 )
             )
         }

@@ -49,7 +49,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
@@ -213,7 +212,6 @@ private fun NewDownload(url: String, onUrl: (String) -> Unit, onImport: (String)
             IconAction(
                 Icons.Rounded.ContentPaste,
                 stringResource(R.string.action_paste),
-                tint = Lumen.colors.accentText,
             ) {
                 clipboardText(context)?.let { onUrl(LINK.find(it)?.value ?: it.trim()); invalid = false }
             }
@@ -428,7 +426,7 @@ private fun ImportDialog(url: String, onDismiss: () -> Unit, onImported: (Long) 
                 )
                 LazyColumn(Modifier.heightIn(max = 320.dp)) {
                     itemsIndexed(list, key = { i, _ -> i }) { index, candidate ->
-                        val label = if (candidate.confident) candidate.label else "⚠ ${candidate.label}"
+                        val label = candidate.label
                         CheckRow(label, candidate.approved, highlighted = !candidate.confident) { on ->
                             candidates = list.toMutableList().also { it[index] = candidate.copy(approved = on) }
                         }

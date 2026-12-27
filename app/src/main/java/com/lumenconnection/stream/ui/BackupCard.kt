@@ -76,6 +76,7 @@ fun BackupCard() {
                 stringResource(R.string.backup_make),
                 { save.launch("volumen-${LocalDate.now()}.zip") },
                 enabled = !busy,
+                kind = ButtonKind.Soft,
                 icon = Icons.Rounded.Archive,
             )
             LumenButton(

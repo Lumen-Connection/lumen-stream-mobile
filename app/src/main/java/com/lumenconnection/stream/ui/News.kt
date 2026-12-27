@@ -7,7 +7,6 @@ import android.os.Build
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -20,10 +19,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import com.lumenconnection.stream.library.Smart
-import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.History
+import androidx.compose.material.icons.rounded.Layers
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.Straighten
 import androidx.compose.material.icons.rounded.Lyrics
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Archive
@@ -39,7 +41,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -84,6 +85,39 @@ object News {
 
     /** Da mais nova para a mais antiga. */
     val releases = listOf(
+        Release(
+            "2.7.2",
+            main = listOf(
+                Item(
+                    Icons.Rounded.Palette,
+                    Text("Um destaque por tela", "One highlight per screen"),
+                    Text(
+                        "A cor do tema fica na ação principal e no que está tocando. Abas, filtros e opções escolhidas usam um tom neutro.",
+                        "The theme colour is kept for the main action and what is playing. Selected tabs, filters and options use a neutral tone.",
+                    ),
+                ),
+                Item(
+                    Icons.Rounded.Layers,
+                    Text("Menos linhas e cores", "Fewer lines and colours"),
+                    Text(
+                        "Cartões sem contorno e capas de reserva em cor chapada, sem degradê.",
+                        "Cards without outlines, and flat placeholder covers with no gradient.",
+                    ),
+                ),
+                Item(
+                    Icons.Rounded.Straighten,
+                    Text("Tudo no lugar", "Everything stays put"),
+                    Text(
+                        "As opções do player cabem numa linha só, e escolher uma aba não empurra mais as outras.",
+                        "Player options fit on one line, and choosing a tab no longer pushes the others.",
+                    ),
+                ),
+            ),
+            more = listOf(
+                Text("Textos e avisos mais simples.", "Simpler text and notices."),
+                Text("Na importação, músicas duvidosas têm um ícone de aviso.", "When importing, doubtful songs show a warning icon."),
+            ),
+        ),
         Release(
             "2.7.1",
             main = listOf(
@@ -132,7 +166,7 @@ object News {
                     Routes.HOME,
                 ),
                 Item(
-                    Icons.Rounded.AutoAwesome,
+                    Icons.Rounded.Event,
                     Text("Sua semana", "Your week"),
                     Text(
                         "Toda segunda, uma lista nova com o que você ama, o que esqueceu e o que ainda não ouviu.",
@@ -323,7 +357,7 @@ internal fun NewsCard(shown: List<News.Release>, open: (String) -> Unit, modifie
             shown.forEachIndexed { i, release ->
                 if (i > 0) Text(stringResource(R.string.help_version, release.version), style = LumenText.section)
                 release.main.forEach { item -> NewsRow(item, pt) { News.close(); open(it) } }
-                if (all) release.more.forEach { Text("•  ${it.of(pt)}", style = LumenText.small) }
+                if (all) release.more.forEach { Text(it.of(pt), style = LumenText.small) }
             }
             if (!all && shown.any { it.more.isNotEmpty() }) LumenButton(stringResource(R.string.news_all), { all = true }, kind = ButtonKind.Soft)
         }
@@ -344,10 +378,7 @@ internal fun NewsCard(shown: List<News.Release>, open: (String) -> Unit, modifie
 private fun NewsRow(item: News.Item, pt: Boolean, onTry: (String) -> Unit) =
     Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         val c = Lumen.colors
-        Box(
-            Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(c.accentSoft),
-            contentAlignment = Alignment.Center,
-        ) { Icon(item.icon, null, tint = c.accentText, modifier = Modifier.size(22.dp)) }
+        Icon(item.icon, null, tint = c.muted, modifier = Modifier.size(24.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(item.title.of(pt), style = LumenText.body.copy(fontWeight = FontWeight.SemiBold))
             Text(item.text.of(pt), style = LumenText.small)

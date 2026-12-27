@@ -1,7 +1,7 @@
 package com.lumenconnection.stream.ui.screens
 
 import com.lumenconnection.stream.library.TrackEntity
-import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Event
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -48,7 +48,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -68,7 +67,6 @@ import com.lumenconnection.stream.library.RuleOrder
 import com.lumenconnection.stream.library.RulePlaylistEntity
 import com.lumenconnection.stream.library.RuleSet
 import com.lumenconnection.stream.library.Smart
-import com.lumenconnection.stream.media.LocalImport
 import com.lumenconnection.stream.ui.ButtonKind
 import com.lumenconnection.stream.ui.Choice
 import com.lumenconnection.stream.ui.ConfirmDialog
@@ -80,9 +78,9 @@ import com.lumenconnection.stream.ui.LumenTextField
 import com.lumenconnection.stream.ui.Routes
 import com.lumenconnection.stream.ui.SectionTitle
 import com.lumenconnection.stream.ui.SubpageHeader
-import com.lumenconnection.stream.ui.gradientBrush
 import com.lumenconnection.stream.ui.theme.Lumen
 import com.lumenconnection.stream.ui.theme.LumenText
+import com.lumenconnection.stream.ui.theme.onColor
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.Dispatchers
@@ -111,14 +109,12 @@ private val Smart.hint: Int
 
 private val Smart.icon: ImageVector
     get() = when (this) {
-        Smart.Week -> Icons.Rounded.AutoAwesome
+        Smart.Week -> Icons.Rounded.Event
         Smart.MostPlayed -> Icons.AutoMirrored.Rounded.TrendingUp
         Smart.Recent -> Icons.Rounded.Schedule
         Smart.Forgotten -> Icons.Rounded.Favorite
         Smart.Unheard -> Icons.Rounded.MusicNote
     }
-
-private val Smart.colors: Pair<String, String> get() = LocalImport.GRADIENTS[ordinal]
 
 fun RulePlaylistEntity.set(): RuleSet = runCatching { RULES.decodeFromString<RuleSet>(rules) }.getOrDefault(RuleSet())
 
@@ -156,22 +152,22 @@ fun AutoRow(open: (String) -> Unit, margin: Dp = Lumen.dimens.margin, create: Bo
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(smart, key = { it.first.name }) { (list, count) ->
-                AutoCard(stringResource(list.title), count, list.icon, list.colors) { open(Routes.auto(list)) }
+                AutoCard(stringResource(list.title), count, list.icon) { open(Routes.auto(list)) }
             }
             items(ruled, key = { "r${it.first.id}" }) { (list, count) ->
-                AutoCard(list.name, count, Icons.Rounded.FilterAlt, LocalImport.GRADIENTS[(list.id % 4).toInt() + 4]) {
+                AutoCard(list.name, count, Icons.Rounded.FilterAlt) {
                     open(Routes.rules(list.id))
                 }
             }
             if (create) item {
-                AutoCard(stringResource(R.string.rules_create), null, Icons.Rounded.Add, null) { open(Routes.editRules(0)) }
+                AutoCard(stringResource(R.string.rules_create), null, Icons.Rounded.Add) { open(Routes.editRules(0)) }
             }
         }
     }
 }
 
 @Composable
-private fun AutoCard(name: String, count: Int?, icon: ImageVector, colors: Pair<String, String>?, onClick: () -> Unit) {
+private fun AutoCard(name: String, count: Int?, icon: ImageVector, onClick: () -> Unit) {
     val c = Lumen.colors
     Column(
         Modifier
@@ -184,10 +180,10 @@ private fun AutoCard(name: String, count: Int?, icon: ImageVector, colors: Pair<
                 .fillMaxWidth()
                 .height(76.dp)
                 .clip(RoundedCornerShape(Lumen.dimens.radiusSm))
-                .then(if (colors == null) Modifier.background(c.hover) else Modifier.background(gradientBrush(colors.first, colors.second))),
+                .background(if (count == null) c.hover else c.tile),
             contentAlignment = Alignment.Center,
         ) {
-            Icon(icon, null, tint = if (colors == null) c.accentText else Color.White, modifier = Modifier.size(32.dp))
+            Icon(icon, null, tint = if (count == null) c.muted else onColor(c.tile), modifier = Modifier.size(32.dp))
         }
         Text(
             name,
@@ -329,7 +325,7 @@ fun RuleEditorScreen(id: Long, onBack: () -> Unit, onSaved: (Long) -> Unit) {
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             )
         }
-        Text(pluralStringResource(R.plurals.rules_match, count, count), style = LumenText.body.copy(color = Lumen.colors.accentText))
+        Text(pluralStringResource(R.plurals.rules_match, count, count), style = LumenText.body)
         LumenButton(
             stringResource(R.string.action_save),
             enabled = name.isNotBlank() && set.rules.any { !it.blank },

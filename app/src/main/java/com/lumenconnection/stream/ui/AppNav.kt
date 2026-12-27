@@ -375,7 +375,7 @@ private fun TabItem(tab: Tab, selected: Boolean, active: Int, modifier: Modifier
         Box(
             Modifier
                 .clip(CircleShape)
-                .background(if (selected) c.accentSoft else Color.Transparent)
+                .background(if (selected) c.selected else Color.Transparent)
                 .padding(horizontal = 18.dp, vertical = 3.dp),
         ) {
             BadgedBox(badge = {
@@ -383,14 +383,14 @@ private fun TabItem(tab: Tab, selected: Boolean, active: Int, modifier: Modifier
                     Badge(containerColor = c.accent, contentColor = c.onAccent) { Text("$active") }
                 }
             }) {
-                Icon(tab.icon, null, tint = if (selected) c.accentText else c.muted, modifier = Modifier.size(24.dp))
+                Icon(tab.icon, null, tint = if (selected) c.text else c.muted, modifier = Modifier.size(24.dp))
             }
         }
         Text(
             stringResource(tab.label),
             style = LumenText.label.copy(
                 color = if (selected) c.text else c.muted,
-                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                fontWeight = FontWeight.Medium,
             ),
             maxLines = 1,
         )

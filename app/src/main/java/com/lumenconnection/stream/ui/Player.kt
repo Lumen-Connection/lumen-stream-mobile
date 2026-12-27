@@ -1,7 +1,6 @@
 package com.lumenconnection.stream.ui
 
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.material.icons.rounded.Lyrics
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -39,7 +38,6 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Edit
@@ -55,7 +53,6 @@ import androidx.compose.material.icons.rounded.RepeatOne
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.SkipPrevious
-import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -373,9 +370,9 @@ private fun Controls(
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Choice(stringResource(R.string.queue_up_next), queueOpen, onQueue, icon = Icons.AutoMirrored.Rounded.QueueMusic)
-            Choice(stringResource(R.string.player_lyrics), lyricsOpen, onLyrics, icon = Icons.Rounded.Lyrics)
-            Choice(stringResource(R.string.sound_eq), false, onSound, icon = Icons.Rounded.Tune)
+            Choice(stringResource(R.string.queue_up_next), queueOpen, onQueue)
+            Choice(stringResource(R.string.player_lyrics), lyricsOpen, onLyrics)
+            Choice(stringResource(R.string.sound_eq), false, onSound)
             SleepTimer()
         }
     }
@@ -416,7 +413,7 @@ private fun SleepTimer() {
             sleep?.endsAt == null -> stringResource(R.string.sleep_at_end)
             else -> stringResource(R.string.sleep_left, left)
         }
-        Choice(label, sleep != null, { open = true }, icon = Icons.Rounded.Bedtime)
+        Choice(label, sleep != null, { open = true })
         DropdownMenu(open, onDismissRequest = { open = false }) {
             SLEEP_MINUTES.forEach { minutes ->
                 MenuItem(Icons.Rounded.Bedtime, pluralStringResource(R.plurals.minutes, minutes, minutes)) {

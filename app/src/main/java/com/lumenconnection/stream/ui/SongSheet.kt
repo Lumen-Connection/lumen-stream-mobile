@@ -69,7 +69,7 @@ fun SongSheetDialog(track: TrackEntity, onDismiss: () -> Unit) {
         onDismiss = onDismiss,
     ) {
         val line = listOf(track.artist, track.album, if (track.year > 0) "${track.year}" else "", track.genre)
-        Text(line.filter { it.isNotBlank() }.joinToString(" · "), style = LumenText.small)
+        Text(line.filter { it.isNotBlank() }.joinToString(", "), style = LumenText.small)
 
         Part(stringResource(R.string.sheet_sound)) {
             if (facts == null || !facts.measured) {
@@ -105,7 +105,7 @@ fun SongSheetDialog(track: TrackEntity, onDismiss: () -> Unit) {
 
 @Composable
 private fun Part(title: String, content: @Composable () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-    Text(title, style = LumenText.label.copy(color = Lumen.colors.accentText))
+    Text(title, style = LumenText.label)
     content()
 }
 

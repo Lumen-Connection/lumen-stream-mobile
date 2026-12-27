@@ -148,7 +148,19 @@ data class LumenColors(
     val accentSoft: Color,
     val onAccent: Color,
     val danger: Color,
-)
+) {
+    /** Fundo do que está escolhido. Neutro: o destaque fica para a ação principal. */
+    val selected: Color = mix(card, text, 0.20f)
+
+    /** Capa das listas do app, que não têm imagem: um tom discreto do destaque. */
+    val tile: Color = mix(card, accent, 0.30f)
+
+    /**
+     * Contorno do cartão só onde a cor dele não basta para separá-lo do fundo:
+     * alto contraste e temas quase planos.
+     */
+    val cardLine: Color = if (contrast(bg, card) < 1.08f) border else Color.Transparent
+}
 
 private const val AA = 4.5f
 private const val AA_LARGE = 3f

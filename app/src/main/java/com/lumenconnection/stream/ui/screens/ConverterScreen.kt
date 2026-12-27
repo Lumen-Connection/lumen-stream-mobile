@@ -111,7 +111,7 @@ fun ConverterScreen(initial: String?, onBack: () -> Unit) {
         val new = groups.map { uris ->
             val first = Converter.name(context, Uri.parse(uris.first()))
             val title = if (uris.size > 1) "$first +${uris.size - 1}" else first
-            DownloadTask(url = uris.joinToString("\n"), title = "$title → ${format.uppercase()}", format = spec.encode())
+            DownloadTask(url = uris.joinToString("\n"), title = "$title (${format.uppercase()})", format = spec.encode())
         }
         picked = emptyList()
         refused = emptyList()
