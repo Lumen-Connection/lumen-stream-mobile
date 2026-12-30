@@ -18,8 +18,8 @@ android {
         // 36 de propósito: mirar no 37 passa a exigir a permissão de rede local
         // em tempo de execução, e a sincronização com o PC depende dela.
         targetSdk = 36
-        versionCode = 15
-        versionName = "2.7.2"
+        versionCode = 16
+        versionName = "2.7.3"
 
         ndk {
             // ABIs suportadas pelo youtubedl-android (Python embutido)

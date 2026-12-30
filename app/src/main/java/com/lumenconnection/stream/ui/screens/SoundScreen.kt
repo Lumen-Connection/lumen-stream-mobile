@@ -133,7 +133,7 @@ private fun Presets(settings: SoundSettings, onChange: (SoundSettings) -> Unit) 
     val mine = if (builtin != null) null else settings.presets.firstOrNull { sameGains(it.gains, settings.gains) }
     val current = builtin?.let { stringResource(it.name) } ?: mine?.name ?: stringResource(R.string.eq_manual)
 
-    Text(stringResource(R.string.sound_presets), style = LumenText.small, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
+    Text(stringResource(R.string.sound_presets), style = LumenText.small, modifier = Modifier.padding(top = 12.dp, bottom = 8.dp))
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Box {
             LumenButton(current, { open = true }, kind = ButtonKind.Soft, icon = Icons.Rounded.ArrowDropDown)
@@ -255,7 +255,7 @@ private fun EqGraph(gains: List<Float>, onDrag: (Int, Float) -> Unit, onDone: ()
             }
         }
         Text("-12dB", style = LumenText.label)
-        Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
             repeat(EQ_BANDS) { i ->
                 Column(Modifier.weight(1f)) {
                     Text(EQ_LABELS[i], style = LumenText.label, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth())

@@ -1,5 +1,9 @@
 package com.lumenconnection.stream.ui
 
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.geometry.Offset
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -174,6 +178,36 @@ class ScreensTest : ScreensBase() {
             runBlocking { Graph.settings.setSound(off) }
             compose.runOnUiThread { if (PlayerController.isReady) PlayerController.applySound(off) }
         }
+    }
+
+    @Test
+    fun `o player cresce com o dedo e a pagina encolhe o cabecalho`() {
+        runBlocking {
+            val playlist = Graph.db.playlistDao().observeAllByName().first().first { it.name == "Viagem" }.id
+            repeat(12) {
+                val id = Graph.db.trackDao().insert(TrackEntity(title = "Mais uma $it", filePath = "content://mais/$it", durationMs = 1000))
+                Graph.library.addTrackToPlaylist(playlist, id)
+            }
+        }
+        show(Appearance(mode = ThemeMode.DARK))
+        tap("Viagem"); shot("90-pagina-capa")
+        compose.runOnUiThread { PlayerController.ensureInitialized(context) }
+        tap(s(R.string.action_play))
+        compose.onAllNodes(hasScrollToIndexAction()).onLast().performScrollToIndex(12)
+        settle()
+        compose.onNode(hasText("Viagem")).assertExists(); shot("91-cabecalho-preso")
+        val bar = SemanticsMatcher("abre o player") { it.config.getOrNull(SemanticsActions.OnClick)?.label == s(R.string.player_open) }
+        // Com o dedo ainda na tela, o player fica no meio do caminho.
+        compose.onNode(bar).performTouchInput { down(center); repeat(6) { moveBy(Offset(0f, -60f), 60) } }
+        settle(); compose.onNode(hasContentDescription(s(R.string.player_close))).assertExists(); shot("92-player-no-meio")
+        compose.onNode(bar).performTouchInput { repeat(12) { moveBy(Offset(0f, -60f), 60) }; up() }
+        settle(); settle(); shot("93-player-aberto")
+        val close = compose.onNode(hasContentDescription(s(R.string.player_close)))
+        close.assertExists()
+        // Um puxão curto e rápido para baixo fecha, mesmo longe do meio.
+        compose.onNode(hasText(s(R.string.player_now_playing))).performTouchInput { down(center); repeat(6) { moveBy(Offset(0f, 60f), 16) }; up() }
+        settle(); settle()
+        close.assertDoesNotExist()
     }
 
     @Test

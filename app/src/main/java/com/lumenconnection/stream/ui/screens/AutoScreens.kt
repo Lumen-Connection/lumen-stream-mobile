@@ -1,5 +1,6 @@
 package com.lumenconnection.stream.ui.screens
 
+import androidx.compose.foundation.layout.RowScope
 import com.lumenconnection.stream.library.TrackEntity
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.foundation.background
@@ -190,7 +191,7 @@ private fun AutoCard(name: String, count: Int?, icon: ImageVector, onClick: () -
             style = LumenText.small.copy(color = c.text, fontWeight = FontWeight.SemiBold),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 6.dp),
+            modifier = Modifier.padding(top = 8.dp),
         )
         if (count != null) Text(pluralStringResource(R.plurals.track_count, count, count), style = LumenText.label)
         Spacer(Modifier.height(4.dp))
@@ -202,13 +203,14 @@ fun AutoScreen(list: Smart, onBack: () -> Unit) {
     val tracks = rememberSongs().value
     // A hora fica a de quando a tela abriu: tocar uma música não a tira da frente da pessoa.
     val now = remember { System.currentTimeMillis() }
+    val week = rememberWeek(list == Smart.Week).value
+    if (list == Smart.Week && week == null) return
+    val shown = remember(tracks, week) { tracks?.let { list.pick(it, now, week.orEmpty()) } } ?: return
+    val title = stringResource(list.title)
+    if (shown.isNotEmpty()) return SongPage(shown, title, onBack)
     Column(Modifier.fillMaxSize()) {
-        SubpageHeader(stringResource(list.title), onBack)
-        val week = rememberWeek(list == Smart.Week).value
-        if (list == Smart.Week && week == null) return@Column
-        val shown = remember(tracks, week) { tracks?.let { list.pick(it, now, week.orEmpty()) } } ?: return@Column
-        if (shown.isEmpty()) EmptyState(list.icon, stringResource(R.string.auto_empty), stringResource(list.hint))
-        else TrackList(shown, stringResource(list.title))
+        SubpageHeader(title, onBack)
+        EmptyState(list.icon, stringResource(R.string.auto_empty), stringResource(list.hint))
     }
 }
 
@@ -222,16 +224,16 @@ fun RulePlaylistScreen(id: Long, onBack: () -> Unit, open: (String) -> Unit) {
     val now = remember { System.currentTimeMillis() }
     val shown = remember(tracks, index, list) { list.set().of(tracks, index, now) }
     var deleting by remember { mutableStateOf(false) }
-    Column(Modifier.fillMaxSize()) {
-        SubpageHeader(list.name, onBack) {
-            IconAction(Icons.Rounded.Edit, stringResource(R.string.rules_edit)) { open(Routes.editRules(id)) }
-            IconAction(Icons.Rounded.Delete, stringResource(R.string.playlist_delete)) { deleting = true }
+    val actions: @Composable RowScope.() -> Unit = {
+        IconAction(Icons.Rounded.Edit, stringResource(R.string.rules_edit), tint = Lumen.colors.text) { open(Routes.editRules(id)) }
+        IconAction(Icons.Rounded.Delete, stringResource(R.string.playlist_delete), tint = Lumen.colors.text) { deleting = true }
+    }
+    if (shown.isNotEmpty()) SongPage(shown, list.name, onBack, actions)
+    else Column(Modifier.fillMaxSize()) {
+        SubpageHeader(list.name, onBack, actions = actions)
+        EmptyState(Icons.Rounded.FilterAlt, stringResource(R.string.auto_empty), stringResource(R.string.rules_empty_hint)) {
+            LumenButton(stringResource(R.string.rules_edit), { open(Routes.editRules(id)) }, kind = ButtonKind.Soft)
         }
-        if (shown.isEmpty()) {
-            EmptyState(Icons.Rounded.FilterAlt, stringResource(R.string.auto_empty), stringResource(R.string.rules_empty_hint)) {
-                LumenButton(stringResource(R.string.rules_edit), { open(Routes.editRules(id)) }, kind = ButtonKind.Soft)
-            }
-        } else TrackList(shown, list.name)
     }
     if (deleting) ConfirmDialog(
         title = stringResource(R.string.playlist_delete_confirm, list.name),
@@ -312,11 +314,11 @@ fun RuleEditorScreen(id: Long, onBack: () -> Unit, onSaved: (Long) -> Unit) {
             kind = ButtonKind.Soft,
             icon = Icons.Rounded.Add,
         )
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.rules_order), style = LumenText.body)
             Pick(set.order, RuleOrder.entries, { it.label }) { change(set.copy(order = it)) }
         }
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(stringResource(R.string.rules_limit), style = LumenText.body)
             LumenTextField(
                 if (set.limit > 0) "${set.limit}" else "",
@@ -369,7 +371,7 @@ private fun RuleCard(rule: Rule, onChange: (Rule) -> Unit, onRemove: (() -> Unit
             rule.value,
             { text -> onChange(rule.copy(value = if (number) text.filter { it.isDigit() || it in ".," }.take(6) else text)) },
             stringResource(if (days) R.string.rule_days else if (number) R.string.rule_number else rule.field.label),
-            modifier = Modifier.padding(top = 10.dp),
+            modifier = Modifier.padding(top = 8.dp),
             keyboardOptions = if (number) KeyboardOptions(keyboardType = KeyboardType.Number) else KeyboardOptions.Default,
         )
     }

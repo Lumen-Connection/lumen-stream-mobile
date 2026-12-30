@@ -28,21 +28,6 @@
     <string name="action_unlike">Unlike</string>
 
     <!-- Início -->
-    <string name="greeting_afternoon_1">Good afternoon! Keeping the music going?</string>
-    <string name="greeting_afternoon_2">Good afternoon. A playlist to carry the rest of the day.</string>
-    <string name="greeting_afternoon_3">Good afternoon! Good time to find a new track.</string>
-    <string name="greeting_evening_1">Good evening! Relax, the queue\'s ready.</string>
-    <string name="greeting_evening_2">Good evening. Let the vinyl spin.</string>
-    <string name="greeting_evening_3">Good evening! What\'s the mood tonight?</string>
-    <string name="greeting_late_1">Up late! Insomnia or a music marathon?</string>
-    <string name="greeting_late_2">Burning the midnight oil, huh? Here\'s a soundtrack.</string>
-    <string name="greeting_late_3">Late night. Quiet volume still counts.</string>
-    <string name="greeting_morning_1">Good morning! Shall we pick today\'s soundtrack?</string>
-    <string name="greeting_morning_2">Good morning. Coffee in hand, music in the air.</string>
-    <string name="greeting_morning_3">Good morning! Let the first track set the mood.</string>
-    <string name="greeting_night_1">It\'s almost late-night o\'clock…</string>
-    <string name="greeting_night_2">Good evening! Or is it already late?</string>
-    <string name="greeting_night_3">It\'s late, but there\'s room for one more track.</string>
     <string name="home_download">Download</string>
     <string name="home_download_first">Download music</string>
     <string name="home_empty_subtitle">Download from a link, use the music on this device or bring it from your computer.</string>
@@ -100,14 +85,14 @@
     <string name="cover_frame_use">Use this cover</string>
     <string name="cover_frame_center">Center</string>
     <string name="cover_frame_adjust">Adjust framing</string>
-    <string name="song_cover_failed">Couldn\'t open that image.</string>
+    <string name="song_cover_failed">Couldn\'t open that image. Pick a JPG, PNG or WebP picture.</string>
     <string name="song_edit_note">Changes stay in Volumen on this phone. The file and the computer don\'t change.</string>
     <string name="song_edit">Edit song</string>
     <string name="song_only_on_pc">“%1$s” is only on the computer. Pair this phone with it to play.</string>
     <string name="song_pc_unreachable">“%1$s” is only on the computer, and it didn\'t answer. Check that Volumen is open there and both are on the same network.</string>
     <string name="song_pc_not_sent">Couldn\'t bring “%1$s” from the computer. Try again.</string>
     <string name="track_fetching">Coming from the computer</string>
-    <string name="song_play_error">Could not play “%1$s”</string>
+    <string name="song_play_error">Couldn\'t play “%1$s”. The file may have been moved or deleted.</string>
     <string name="song_title_hint">Song title</string>
     <string name="sort_artist">Artist</string>
     <string name="sort_by">Sort: %1$s</string>
@@ -150,7 +135,6 @@
     <string name="search_results_for">Results for “%1$s”</string>
 
     <!-- Downloads -->
-    <string name="download_failed">Sync failed</string>
     <string name="download_notification_title">Downloading</string>
     <string name="download_done_title">Finished</string>
     <plurals name="download_done_count">
@@ -159,17 +143,17 @@
     </plurals>
     <string name="downloads_queue">Queue and history</string>
     <string name="err_403">The site refused the download (403). The app has updated itself: try again. If it keeps failing, wait a few minutes.</string>
-    <string name="err_404">Content not found (404).</string>
-    <string name="err_age">Age-restricted content (requires login/cookies).</string>
-    <string name="err_format">Format/resolution not available for this video.</string>
-    <string name="err_generic">Download failed: %1$s</string>
-    <string name="err_network">Connection failed. Check your internet.</string>
+    <string name="err_404">There\'s nothing at this address (404). Check that the link is complete.</string>
+    <string name="err_age">This video is age-restricted and only opens with a login. Use another link.</string>
+    <string name="err_format">This video doesn\'t have the quality you asked for. Pick another one and download again.</string>
+    <string name="err_generic">Couldn\'t download. Try again or use another link. Reason: %1$s</string>
+    <string name="err_network">Can\'t reach the site. Check your internet and try again.</string>
     <string name="err_bot">YouTube asked to confirm you are not a robot. Wait a while and try again, or use another network.</string>
-    <string name="err_private">Private video, or one that requires signing in.</string>
+    <string name="err_private">This video is private or needs a login. Use a public link.</string>
     <string name="err_spotify">Spotify link: the audio comes from YouTube. Follow it in the queue.</string>
-    <string name="err_unavailable">Video unavailable.</string>
-    <string name="err_unsupported">Link not supported.</string>
-    <string name="error_invalid_url">Invalid link</string>
+    <string name="err_unavailable">This video was taken down or isn\'t available in your country. Use another link.</string>
+    <string name="err_unsupported">Volumen can\'t download from this address. Check the link or use one from another site.</string>
+    <string name="error_invalid_url">This link isn\'t valid. Paste the whole address, starting with https://.</string>
     <string name="format_audio_best">Audio (original)</string>
     <string name="format_audio_mp3">MP3 audio</string>
     <string name="format_audio_opus">Opus audio</string>
@@ -193,6 +177,7 @@
     </plurals>
     <string name="import_review_action">See the playlist songs</string>
     <string name="notif_channel_downloads">Downloads</string>
+    <string name="queue_added">In the queue</string>
     <string name="queue_add_to">Add to queue</string>
     <string name="queue_clear_finished">Clear finished</string>
     <string name="queue_empty">No downloads yet</string>
@@ -204,19 +189,19 @@
     <string name="queue_up_next_from">Up next in %1$s</string>
     <string name="status_cancelled">Cancelled</string>
     <string name="status_done">Done</string>
-    <string name="status_failed">Failed</string>
+    <string name="status_failed">Didn\'t download</string>
     <string name="status_processing">Processing…</string>
     <string name="status_queued">Queued</string>
     <string name="status_running">Downloading…</string>
     <string name="ytdlp_init_failed_body">yt-dlp did not open. YouTube links still work, but without MP3, Opus, best quality, 720p, subtitles and playlists.</string>
     <string name="ytdlp_init_failed_title">Some downloads are unavailable</string>
-    <string name="ytdlp_update_failed">yt-dlp update failed</string>
+    <string name="ytdlp_update_failed">yt-dlp didn\'t update. Check your internet and try again.</string>
     <string name="ytdlp_updated">yt-dlp updated</string>
 
     <!-- Conversor -->
     <string name="convert_action">Convert</string>
     <string name="convert_documents">PDF, Word, spreadsheets and text files are converted in Volumen on your computer.</string>
-    <string name="convert_failed">Could not convert: %1$s</string>
+    <string name="convert_failed">Couldn\'t convert. Pick another format or check that the file opens. Reason: %1$s</string>
     <string name="convert_gif_fps">Frames per second</string>
     <string name="convert_gif_hint">GIFs are much heavier than video. Use them for clips of a few seconds.</string>
     <string name="convert_gif_width">Width</string>
@@ -250,10 +235,14 @@
     <string name="appearance_scene_icon">Choose icon</string>
     <string name="appearance_scene_background">Choose background</string>
     <string name="appearance_scene_remove">Remove images</string>
-    <string name="appearance_scene_error">That file is not an image.</string>
+    <string name="appearance_scene_error">That file isn\'t an image. Pick a JPG, PNG or WebP picture.</string>
     <string name="appearance_accent">Accent colour</string>
-    <string name="appearance_accent_cover">Colour from the cover</string>
-    <string name="appearance_accent_cover_hint">The accent follows the song that is playing.</string>
+    <string name="appearance_accent_cover">App in the song\'s colours</string>
+    <string name="appearance_accent_cover_hint">The whole app follows the cover of what is playing.</string>
+    <string name="appearance_cover_pages">Pages in the cover\'s colours</string>
+    <string name="appearance_cover_pages_hint">Playlists, artists and the player open in the colours of their own cover.</string>
+    <string name="appearance_vinyl">Vinyl record in the player</string>
+    <string name="appearance_vinyl_hint">The cover becomes the label of a record that spins as it plays.</string>
     <string name="appearance_accent_custom">Your colour, like #3b82f6</string>
     <string name="appearance_accent_hint">Buttons, bars and the song that is playing.</string>
     <string name="appearance_accent_theme">Theme colour</string>
@@ -305,7 +294,7 @@
     <string name="sync_no_servers">No computer found. Check that syncing is on there, or type the address.</string>
     <string name="sync_now">Sync now</string>
     <string name="sync_pair">Pair</string>
-    <string name="sync_pair_failed">Wrong or expired PIN.</string>
+    <string name="sync_pair_failed">Wrong or expired PIN. Check the number shown on the computer now.</string>
     <string name="sync_paired_with">Paired with %1$s</string>
     <string name="sync_pairing">Pairing…</string>
     <string name="sync_pin_hint">6-digit PIN</string>
@@ -353,7 +342,7 @@
     <string name="update_check_now">Check now</string>
     <string name="update_checking">Checking…</string>
     <string name="update_downloading">Downloading version %1$s…</string>
-    <string name="update_failed">Update failed: %1$s</string>
+    <string name="update_failed">The update didn\'t finish. Check your internet and try again. Reason: %1$s</string>
     <string name="update_hint_blocked">Android blocked the installation. Check Play Protect and, on Samsung devices, Auto Blocker, then try again.</string>
     <string name="update_hint_storage">Not enough free space to install the update.</string>
     <string name="update_installed_version">Installed version: %1$s</string>
@@ -492,7 +481,6 @@
     <string name="repair_copies_hint">Merging adds up plays, likes and playlists in one song. No file is deleted.</string>
     <string name="repair_keeps">Stays</string>
     <string name="repair_merge">Merge</string>
-    <string name="repair_merged">“%1$s” is now a single song</string>
     <string name="link_follow">Follow a link</string>
     <string name="link_follow_hint">Paste a YouTube or Spotify playlist. When it changes, you can download just what\'s new.</string>
     <string name="link_check">Check</string>
@@ -676,7 +664,7 @@
     <string name="remote_nothing_hint">Pick a song from the Library and use “Play on computer”.</string>
     <string name="remote_volume">Computer volume</string>
     <string name="remote_play">Play on computer</string>
-    <string name="remote_playing">Playing on the computer: %1$s</string>
+    <string name="remote_playing">Playing on the computer</string>
     <string name="auto_week">Your week</string>
     <string name="auto_week_hint">A new list every Monday, with what you love and what you forgot.</string>
     <string name="folder_move">Move to folder</string>

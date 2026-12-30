@@ -104,7 +104,7 @@ fun SongSheetDialog(track: TrackEntity, onDismiss: () -> Unit) {
 }
 
 @Composable
-private fun Part(title: String, content: @Composable () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+private fun Part(title: String, content: @Composable () -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
     Text(title, style = LumenText.label)
     content()
 }

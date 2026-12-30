@@ -179,7 +179,7 @@ fun ConverterScreen(initial: String?, onBack: () -> Unit) {
 private fun PickedRow(context: Context, uri: String, onRemove: () -> Unit) {
     val name = remember(uri) { Converter.name(context, Uri.parse(uri)) }
     val kind = remember(uri) { Conversion.kindOf(Converter.extension(context, Uri.parse(uri))) }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(kindIcon(kind), null, tint = Lumen.colors.muted)
         Text(name, style = LumenText.body, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
         IconAction(Icons.Rounded.Close, stringResource(R.string.convert_remove, name), iconSize = 20.dp, onClick = onRemove)
@@ -200,7 +200,7 @@ private fun Warning(text: String) =
 @Composable
 private fun <T> Options(values: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) = Column {
     FlowRow(
-        Modifier.padding(vertical = 10.dp),
+        Modifier.padding(vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) { values.forEach { Choice(label(it), it == selected, { onSelect(it) }) } }

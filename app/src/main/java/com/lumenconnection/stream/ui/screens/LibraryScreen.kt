@@ -1,5 +1,8 @@
 package com.lumenconnection.stream.ui.screens
 
+import androidx.compose.foundation.layout.RowScope
+import com.lumenconnection.stream.ui.CoverPage
+import com.lumenconnection.stream.ui.trackArt
 import kotlinx.coroutines.withContext
 import com.lumenconnection.stream.util.TextUtils
 import com.lumenconnection.stream.ui.Notices
@@ -156,7 +159,7 @@ fun LibraryScreen(open: (String) -> Unit) {
 
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.padding(start = Lumen.dimens.margin, end = 4.dp, top = 10.dp),
+            Modifier.padding(start = Lumen.dimens.margin, end = 4.dp, top = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             ScreenHeading(stringResource(R.string.nav_library), Modifier.weight(1f))
@@ -211,9 +214,32 @@ fun LibraryScreen(open: (String) -> Unit) {
 
 /** As curtidas sozinhas, para o atalho do início. */
 @Composable
-fun LikedScreen(onBack: () -> Unit) = Column(Modifier.fillMaxSize()) {
-    SubpageHeader(stringResource(R.string.library_liked), onBack)
-    LikedSection()
+fun LikedScreen(onBack: () -> Unit) {
+    val tracks = remember { Graph.db.trackDao().observeLiked() }.collectAsStateWithLifecycle(null).value ?: return
+    val title = stringResource(R.string.library_liked)
+    if (tracks.isNotEmpty()) return SongPage(tracks, title, onBack)
+    Column(Modifier.fillMaxSize()) {
+        SubpageHeader(title, onBack)
+        LikedSection()
+    }
+}
+
+/** Uma lista de músicas com página própria, aberta pela capa da primeira. */
+@Composable
+fun SongPage(
+    tracks: List<TrackEntity>,
+    name: String,
+    onBack: () -> Unit,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
+    val selection = remember { Selection() }
+    // A capa fica a de quando a página abriu: curtir outra música não troca as cores da tela.
+    val first = remember(name) { tracks.firstOrNull { it.coverPath.isNotBlank() } ?: tracks.first() }
+    CoverPage(name, trackArt(first), tracks, onBack, selection, actions) {
+        items(tracks, key = { it.id }) {
+            TrackRow(it, tracks, name, selection = selection, modifier = Modifier.padding(horizontal = 8.dp))
+        }
+    }
 }
 
 /** Músicas que já estão no aparelho: o app guarda o endereço e nunca copia o arquivo. */
@@ -262,7 +288,7 @@ private fun SongsSection(open: (String) -> Unit, pickFiles: () -> Unit) {
             stringResource(R.string.home_empty_title),
             stringResource(R.string.home_empty_subtitle),
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 LumenButton(stringResource(R.string.home_download_first), { open(Routes.DOWNLOADS) })
                 LumenButton(stringResource(R.string.library_add_files), pickFiles, kind = ButtonKind.Soft)
             }
@@ -317,22 +343,22 @@ fun TrackList(
 ) = Column {
     SelectionBar(selection, tracks)
     LazyColumn(contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)) {
-        if (!selection.active) item { PlayAllRow(tracks, name, trailing) }
+        if (!selection.active) item { PlayAllRow(tracks, name, trailing = trailing) }
         items(tracks, key = { it.id }) { TrackRow(it, tracks, name, selection = selection) }
     }
 }
 
 /** Tocar tudo e aleatório, com a contagem: o topo de qualquer lista de músicas. */
 @Composable
-fun PlayAllRow(tracks: List<TrackEntity>, name: String, trailing: @Composable () -> Unit = {}) {
+fun PlayAllRow(tracks: List<TrackEntity>, name: String, detail: String? = null, trailing: @Composable () -> Unit = {}) {
     val playable = remember(tracks) { tracks.filterNot { it.isRemoteOnly } }
     Row(
-        Modifier.fillMaxWidth().padding(start = 8.dp, bottom = 6.dp),
+        Modifier.fillMaxWidth().padding(start = 8.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
-            pluralStringResource(R.plurals.track_count, tracks.size, tracks.size),
+            listOfNotNull(pluralStringResource(R.plurals.track_count, tracks.size, tracks.size), detail).joinToString(", "),
             style = LumenText.small,
             modifier = Modifier.weight(1f),
         )
@@ -388,8 +414,8 @@ private fun PlaylistsSection(open: (String) -> Unit, onCreate: () -> Unit) {
     } else LazyVerticalGrid(
         GridCells.Adaptive(minSize = 150.dp),
         contentPadding = PaddingValues(Lumen.dimens.margin),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item(span = { GridItemSpan(maxLineSpan) }) { AutoRow(open, margin = 0.dp, create = true) }
         folders.forEach { (folder, inside) ->
@@ -414,7 +440,7 @@ private fun FolderHeader(folder: String, count: Int, open: Boolean, onToggle: ()
             .clickable(onClickLabel = stringResource(if (open) R.string.folder_close else R.string.folder_open, name), onClick = onToggle)
             .heightIn(min = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(Icons.Rounded.Folder, null, tint = Lumen.colors.muted)
         Text(name, style = LumenText.section, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
@@ -586,7 +612,7 @@ private fun FilesSection(open: (String) -> Unit) {
             GridCells.Adaptive(minSize = 160.dp),
             contentPadding = PaddingValues(Lumen.dimens.margin),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             items(shown, key = { it.id }) { item ->
                 FileCard(item, { open(Routes.convert(item.contentUri)) }) {
@@ -664,10 +690,10 @@ private fun FileCard(item: MediaItem, onConvert: () -> Unit, onOpen: () -> Unit)
                     style = LumenText.label.copy(color = androidx.compose.ui.graphics.Color.White),
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(6.dp)
-                        .clip(RoundedCornerShape(5.dp))
+                        .padding(8.dp)
+                        .clip(RoundedCornerShape(8.dp))
                         .background(androidx.compose.ui.graphics.Color.Black.copy(alpha = 0.7f))
-                        .padding(horizontal = 5.dp, vertical = 1.dp),
+                        .padding(horizontal = 4.dp, vertical = 1.dp),
                 )
             }
         }

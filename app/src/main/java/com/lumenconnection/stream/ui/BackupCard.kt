@@ -70,7 +70,7 @@ fun BackupCard() {
 
     LumenCard {
         Text(stringResource(R.string.backup_title), style = LumenText.body)
-        Text(stringResource(R.string.backup_body), style = LumenText.small, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
+        Text(stringResource(R.string.backup_body), style = LumenText.small, modifier = Modifier.padding(top = 4.dp, bottom = 8.dp))
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             LumenButton(
                 stringResource(R.string.backup_make),

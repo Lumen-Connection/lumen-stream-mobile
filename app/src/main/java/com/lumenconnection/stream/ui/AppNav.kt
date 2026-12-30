@@ -6,12 +6,9 @@ import com.lumenconnection.stream.ui.screens.GapScreen
 import com.lumenconnection.stream.ui.screens.Gap
 import com.lumenconnection.stream.ui.screens.CareScreen
 import android.net.Uri
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -54,10 +51,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -105,12 +104,14 @@ import com.lumenconnection.stream.ui.screens.SettingsScreen
 import com.lumenconnection.stream.ui.screens.SoundScreen
 import com.lumenconnection.stream.ui.screens.SyncScreen
 import com.lumenconnection.stream.ui.screens.VideoScreen
+import com.lumenconnection.stream.ui.theme.Bathed
 import com.lumenconnection.stream.ui.theme.Lumen
 import com.lumenconnection.stream.ui.theme.LumenText
 import com.lumenconnection.stream.ui.theme.skinBackdrop
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 
 object Routes {
     const val HOME = "home"
@@ -204,8 +205,28 @@ fun AppNav(sharedUrl: String?, onSharedUrlConsumed: () -> Unit) {
         nav.open(it)
     }
 
-    CompositionLocalProvider(LocalOpen provides open) {
-        Box(Modifier.fillMaxSize().background(Lumen.colors.bg).skinBackdrop()) {
+    val scope = rememberCoroutineScope()
+    val motion = Lumen.motion
+    val sheet = remember { PlayerSheet(expanded) }
+    val covering by remember { derivedStateOf { sheet.at.value > 0f } }
+    // Voltar, abrir outra tela ou receber um link também fecham o player.
+    LaunchedEffect(expanded) { sheet.settle(expanded, motion) }
+    val settle: (Boolean) -> Unit = {
+        expanded = it
+        scope.launch { sheet.settle(it, motion) }
+    }
+    val page = remember { PageTone() }
+
+    CompositionLocalProvider(LocalOpen provides open, LocalPageTone provides page) {
+        Bathed(page.tone) {
+        Box(
+            Modifier
+                .fillMaxSize()
+                // Antes do primeiro toque: é ela que converte o dedo em quanto o player abriu.
+                .onSizeChanged { sheet.height = it.height.toFloat().coerceAtLeast(1f) }
+                .background(Lumen.colors.bg)
+                .skinBackdrop(),
+        ) {
             // O vídeo ocupa a tela toda, sem barra nem player de música.
             val chrome = route != Routes.VIDEO
             BoxWithConstraints(Modifier.fillMaxSize()) {
@@ -231,7 +252,8 @@ fun AppNav(sharedUrl: String?, onSharedUrlConsumed: () -> Unit) {
                         Column(Modifier.onSizeChanged { bars = it.height }) {
                             if (chrome) {
                                 MiniPlayer(
-                                    onExpand = { expanded = true },
+                                    sheet,
+                                    settle,
                                     modifier = if (rail) Modifier.navigationBarsPadding() else Modifier,
                                 )
                                 if (!rail) BottomBar(nav, active)
@@ -241,14 +263,7 @@ fun AppNav(sharedUrl: String?, onSharedUrlConsumed: () -> Unit) {
                 }
             }
 
-            val duration = if (Lumen.motion) 280 else 0
-            AnimatedVisibility(
-                visible = expanded && chrome,
-                enter = slideInVertically(tween(duration)) { it } + fadeIn(tween(duration)),
-                exit = slideOutVertically(tween(duration)) { it } + fadeOut(tween(duration)),
-            ) {
-                NowPlaying(onClose = { expanded = false }, onSound = { open(Routes.SOUND) })
-            }
+            if (chrome && (expanded || covering)) NowPlaying(sheet, settle, onSound = { open(Routes.SOUND) })
             // Por cima do player também: dá para editar e desfazer dali.
             SnackbarHost(
                 snackbar,
@@ -264,6 +279,7 @@ fun AppNav(sharedUrl: String?, onSharedUrlConsumed: () -> Unit) {
                 )
             }
             NewsDialog(open)
+        }
         }
     }
 }
@@ -358,7 +374,7 @@ private fun RowScope.SideRail(nav: NavHostController, active: Int) {
             .background(Lumen.colors.bar)
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Vertical + WindowInsetsSides.Start))
             .width(88.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterVertically),
+        verticalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
     ) { Tab.entries.forEach { TabItem(it, it == selected, active, Modifier.fillMaxWidth()) { nav.openTab(it.route) } } }
 }
 
@@ -368,15 +384,15 @@ private fun TabItem(tab: Tab, selected: Boolean, active: Int, modifier: Modifier
     Column(
         modifier
             .selectable(selected, role = Role.Tab, onClick = onClick)
-            .padding(vertical = 6.dp),
+            .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Box(
             Modifier
                 .clip(CircleShape)
                 .background(if (selected) c.selected else Color.Transparent)
-                .padding(horizontal = 18.dp, vertical = 3.dp),
+                .padding(horizontal = 16.dp, vertical = 4.dp),
         ) {
             BadgedBox(badge = {
                 if (tab == Tab.Downloads && active > 0) {

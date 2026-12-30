@@ -114,7 +114,7 @@ fun DownloadsScreen(sharedUrl: String?, onSharedUrlConsumed: () -> Unit, open: (
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(Lumen.dimens.margin, 10.dp, Lumen.dimens.margin, 20.dp),
+        contentPadding = PaddingValues(Lumen.dimens.margin, 8.dp, Lumen.dimens.margin, 20.dp),
         verticalArrangement = Arrangement.spacedBy(Lumen.dimens.gap),
     ) {
         item {
@@ -220,7 +220,7 @@ private fun NewDownload(url: String, onUrl: (String) -> Unit, onImport: (String)
             Text(
                 stringResource(R.string.error_invalid_url),
                 style = LumenText.small.copy(color = Lumen.colors.danger),
-                modifier = Modifier.padding(top = 6.dp),
+                modifier = Modifier.padding(top = 8.dp),
             )
         }
         FlowRow(
@@ -278,7 +278,7 @@ private fun EngineWarning() {
         Text(
             stringResource(R.string.ytdlp_init_failed_body),
             style = LumenText.small,
-            modifier = Modifier.padding(top = 4.dp, bottom = 10.dp),
+            modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
         )
         LumenButton(stringResource(R.string.action_retry), { app.initYtDlp() }, kind = ButtonKind.Soft)
     }
@@ -347,7 +347,7 @@ internal fun DownloadRow(task: DownloadTask) {
                 ) { scope.launch { DownloadService.retry(context, task) } }
             }
         }
-        if (running) ProgressLine(task.progress, Modifier.padding(top = 10.dp))
+        if (running) ProgressLine(task.progress, Modifier.padding(top = 8.dp))
         if (failed) {
             Text(
                 if (conversion) conversionErrorText(task.error) else friendlyErrorText(task.error),
@@ -411,7 +411,7 @@ private fun ImportDialog(url: String, onDismiss: () -> Unit, onImported: (Long) 
             error != null -> Text(error.orEmpty(), style = LumenText.body.copy(color = Lumen.colors.danger))
             candidates == null -> Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 CircularProgressIndicator(Modifier.size(26.dp), color = Lumen.colors.accent)
                 Text(stringResource(R.string.import_fetching), style = LumenText.body)

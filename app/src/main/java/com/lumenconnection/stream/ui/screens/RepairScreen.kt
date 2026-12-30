@@ -25,7 +25,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
@@ -41,7 +40,6 @@ import com.lumenconnection.stream.ui.ButtonKind
 import com.lumenconnection.stream.ui.EmptyState
 import com.lumenconnection.stream.ui.LumenButton
 import com.lumenconnection.stream.ui.LumenCard
-import com.lumenconnection.stream.ui.Notices
 import com.lumenconnection.stream.ui.SectionTitle
 import com.lumenconnection.stream.ui.SubpageHeader
 import com.lumenconnection.stream.ui.TrackCover
@@ -59,7 +57,6 @@ import kotlinx.coroutines.withContext
 @Composable
 fun RepairScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val resources = LocalResources.current
     val scope = rememberCoroutineScope()
     val pick = rememberFilePicker()
     var checked by remember { mutableStateOf(false) }
@@ -97,7 +94,7 @@ fun RepairScreen(onBack: () -> Unit) {
                         LumenButton(
                             stringResource(R.string.repair_find),
                             pick,
-                            modifier = Modifier.padding(top = 10.dp),
+                            modifier = Modifier.padding(top = 8.dp),
                             icon = Icons.Rounded.AudioFile,
                         )
                     }
@@ -113,7 +110,7 @@ fun RepairScreen(onBack: () -> Unit) {
                             Row(
                                 Modifier.padding(vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
                                 TrackCover(t, Modifier.size(40.dp))
                                 Column(Modifier.weight(1f)) {
@@ -130,11 +127,10 @@ fun RepairScreen(onBack: () -> Unit) {
                                 scope.launch {
                                     Graph.library.merge(group.first().id, group.drop(1).map { it.id })
                                     PlayerController.refresh()
-                                    Notices.show(resources.getString(R.string.repair_merged, group.first().title))
                                 }
                             },
                             kind = ButtonKind.Soft,
-                            modifier = Modifier.padding(top = 6.dp),
+                            modifier = Modifier.padding(top = 8.dp),
                         )
                     }
                 }

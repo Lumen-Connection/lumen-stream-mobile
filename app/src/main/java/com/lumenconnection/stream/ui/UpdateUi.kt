@@ -64,7 +64,7 @@ fun UpdateBanner() {
                 Text(
                     stringResource(R.string.update_available_body, BuildConfig.VERSION_NAME),
                     style = LumenText.small,
-                    modifier = Modifier.padding(bottom = 10.dp),
+                    modifier = Modifier.padding(bottom = 8.dp),
                 )
                 Buttons {
                     LumenButton(stringResource(R.string.update_now), { startUpdate(context, scope) })
@@ -114,7 +114,7 @@ private fun errorText(error: AppUpdater.State.Error): String {
 @Composable
 private fun ColumnScope.Progress(state: AppUpdater.State.Downloading) {
     Text(stringResource(R.string.update_downloading, state.version), style = LumenText.body)
-    ProgressLine(state.progress, Modifier.padding(top = 10.dp))
+    ProgressLine(state.progress, Modifier.padding(top = 8.dp))
 }
 
 @OptIn(ExperimentalLayoutApi::class)

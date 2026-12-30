@@ -92,7 +92,7 @@ class SyncService : Service() {
             is SyncEngine.State.Downloading ->
                 getString(R.string.sync_downloading_files, state.done, state.total)
             is SyncEngine.State.Done -> getString(R.string.sync_done)
-            is SyncEngine.State.Failed -> getString(R.string.download_failed)
+            is SyncEngine.State.Failed -> getString(state.reason.text)
             else -> getString(R.string.sync_in_progress)
         }
 

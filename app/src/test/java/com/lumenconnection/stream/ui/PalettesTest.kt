@@ -6,6 +6,7 @@ import com.lumenconnection.stream.ui.theme.Accents
 import com.lumenconnection.stream.ui.theme.DEFAULT_DARK
 import com.lumenconnection.stream.ui.theme.DEFAULT_LIGHT
 import com.lumenconnection.stream.ui.theme.Palettes
+import com.lumenconnection.stream.ui.theme.bathed
 import com.lumenconnection.stream.ui.theme.colorFromHex
 import com.lumenconnection.stream.ui.theme.contrast
 import com.lumenconnection.stream.ui.theme.lumenColors
@@ -44,6 +45,21 @@ class PalettesTest {
                 // O item selecionado escreve com o destaque sobre o destaque suave.
                 assertTrue("selecionado $where", contrast(c.accentText, c.accentSoft) >= 4.5f)
             }
+        }
+    }
+
+    @Test
+    fun `texto legivel com o tema banhado em qualquer capa`() {
+        for (palette in Palettes) for (hue in 0 until 360 step 15) for (s in listOf(0.5f, 0.85f)) for (v in listOf(0.7f, 0.95f)) {
+            val bathed = palette.bathed(Color.hsv(hue.toFloat(), s, v))
+            assertEquals("${palette.id} trocou de claro para escuro", palette.isDark, bathed.isDark)
+            val c = lumenColors(bathed)
+            for (ground in listOf(c.bg, c.card, c.bar, c.hover)) {
+                assertTrue("texto ${palette.id} $hue", contrast(c.text, ground) >= 4.5f)
+                assertTrue("suave ${palette.id} $hue", contrast(c.muted, ground) >= 4.5f)
+                assertTrue("destaque ${palette.id} $hue", contrast(c.accentText, ground) >= 4.5f)
+            }
+            assertTrue("botao ${palette.id} $hue", contrast(c.onAccent, c.accent) >= 3f)
         }
     }
 

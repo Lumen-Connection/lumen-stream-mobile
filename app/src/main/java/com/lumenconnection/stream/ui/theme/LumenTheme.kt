@@ -1,7 +1,7 @@
 package com.lumenconnection.stream.ui.theme
 
 import android.app.Activity
-import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
@@ -10,9 +10,12 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalView
@@ -40,8 +43,10 @@ data class LumenDimens(
     /** Temas de cantos quase retos. */
     val sharp: Boolean = false,
 ) {
-    val radius: Dp get() = if (sharp) 2.dp else 14.dp
-    val radiusSm: Dp get() = if (sharp) 1.dp else 10.dp
+    // Três cantos e só: miúdo (capas, etiquetas), cartão e janela. Os mesmos do desktop.
+    val radiusSm: Dp get() = if (sharp) 1.dp else 8.dp
+    val radius: Dp get() = if (sharp) 2.dp else 12.dp
+    val radiusLg: Dp get() = if (sharp) 2.dp else 16.dp
 
     /** Mínimo recomendado para o dedo, inclusive no modo compacto. */
     val touch: Dp get() = 48.dp
@@ -59,6 +64,8 @@ private fun dimens(compact: Boolean, highContrast: Boolean) = LumenDimens(
 
 private val LocalColors = staticCompositionLocalOf { lumenColors(Palettes.first()) }
 private val LocalDimens = staticCompositionLocalOf { dimens(compact = false, highContrast = false) }
+private val LocalAppearance = staticCompositionLocalOf { Appearance() }
+private val LocalPalette = staticCompositionLocalOf { Palettes.first() }
 private val LocalMotion = staticCompositionLocalOf { true }
 
 object Lumen {
@@ -66,6 +73,10 @@ object Lumen {
         @Composable get() = LocalColors.current
     val dimens: LumenDimens
         @Composable get() = LocalDimens.current
+
+    /** As escolhas da pessoa, para quem desenha capas. */
+    val appearance: Appearance
+        @Composable get() = LocalAppearance.current
 
     /** Falso quando a pessoa pediu menos movimento: nada gira nem desliza sozinho. */
     val motion: Boolean
@@ -123,16 +134,10 @@ fun LumenTheme(
         ThemeMode.SYSTEM -> isSystemInDarkTheme()
     }
     val palette = paletteOrDefault(if (dark) appearance.darkPalette else appearance.lightPalette, dark)
-    val target = coverAccent?.takeIf { appearance.accentFromCover }
-        ?: colorFromHex(appearance.accent)
-        ?: palette.accent
-    // De uma capa para a outra a cor passa, em vez de saltar.
-    val accent by animateColorAsState(
-        target, tween(if (appearance.reduceMotion) 0 else 450), label = "accent",
-    )
-    val colors = remember(palette, accent, appearance.highContrast) {
-        lumenColors(palette, accent, appearance.highContrast)
+    val target = remember(palette, appearance, coverAccent) {
+        colorsFor(palette, appearance, coverAccent?.takeIf { appearance.accentFromCover })
     }
+    val colors = passing(target, !appearance.reduceMotion)
 
     // Os ícones das barras de sistema seguem o tema escolhido no app, não o do
     // aparelho: com tema claro sobre sistema escuro eles sumiriam no fundo.
@@ -149,6 +154,8 @@ fun LumenTheme(
 
     CompositionLocalProvider(
         LocalColors provides colors,
+        LocalAppearance provides appearance,
+        LocalPalette provides palette,
         // A interface do Cyberpunk é feita de cantos quase retos.
         LocalDimens provides dimens(appearance.compact, appearance.highContrast).let {
             if (Skin.of(palette.id) in setOf(Skin.NightCity, Skin.SandPlague)) it.copy(sharp = true) else it
@@ -156,6 +163,48 @@ fun LumenTheme(
         LocalMotion provides !appearance.reduceMotion,
         LocalScene provides Skin.of(palette.id)?.let { Scene(it, backdrop = !appearance.highContrast) },
     ) {
+        MaterialTheme(colorScheme = materialScheme(colors), content = content)
+    }
+}
+
+/** As cores do tema, tingidas por uma capa quando há. */
+private fun colorsFor(palette: Palette, appearance: Appearance, cover: Color?): LumenColors = when {
+    // Alto contraste é um pedido de leitura: nada de fora mexe nele.
+    appearance.highContrast || cover == null ->
+        lumenColors(palette, colorFromHex(appearance.accent), appearance.highContrast)
+    // Tema com cenário mantém o fundo dele; só o destaque acompanha.
+    Skin.of(palette.id) != null -> lumenColors(palette, cover)
+    else -> lumenColors(palette.bathed(cover))
+}
+
+/** De uma capa para a outra as cores passam, em vez de saltar. */
+@Composable
+private fun passing(target: LumenColors, motion: Boolean): LumenColors {
+    var from by remember { mutableStateOf(target) }
+    var to by remember { mutableStateOf(target) }
+    val t = remember { Animatable(1f) }
+    val shown = if (t.value >= 1f) to else between(from, to, t.value)
+    LaunchedEffect(target) {
+        if (target == to) return@LaunchedEffect
+        from = shown
+        to = target
+        t.snapTo(0f)
+        t.animateTo(1f, tween(450))
+    }
+    return if (motion) shown else target
+}
+
+/** Tudo em [content] nas cores de uma capa. Nulo volta ao tema. */
+@Composable
+fun Bathed(cover: Color?, content: @Composable () -> Unit) {
+    val palette = LocalPalette.current
+    val appearance = LocalAppearance.current
+    val around = LocalColors.current
+    val target = remember(palette, appearance, cover, around) {
+        if (cover == null) around else colorsFor(palette, appearance, cover)
+    }
+    val colors = passing(target, LocalMotion.current)
+    CompositionLocalProvider(LocalColors provides colors) {
         MaterialTheme(colorScheme = materialScheme(colors), content = content)
     }
 }

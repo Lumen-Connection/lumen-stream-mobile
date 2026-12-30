@@ -121,7 +121,7 @@ fun PlaylistCover(
     playlist: PlaylistEntity,
     tiles: List<PlaylistTile>,
     modifier: Modifier = Modifier,
-    radius: Dp = 10.dp,
+    radius: Dp = 8.dp,
 ) {
     Box(
         modifier
@@ -188,7 +188,7 @@ fun ScreenHeading(text: String, modifier: Modifier = Modifier, style: TextStyle 
                             .rotate(listOf(-5f, 4f, -2f, 5f, -3f)[i % 5])
                             .background(paper)
                             .border(1.dp, if (paper == ink) Color.White else ink)
-                            .padding(horizontal = 3.dp),
+                            .padding(horizontal = 4.dp),
                     )
                 }
             }
@@ -215,7 +215,7 @@ fun ScreenHeading(text: String, modifier: Modifier = Modifier, style: TextStyle 
         }
         // Mostrador ao lado, maiúsculas e uma pincelada vermelha.
         Skin.SandPlague -> Row(spoken, verticalAlignment = Alignment.CenterVertically) {
-            Canvas(Modifier.padding(end = 10.dp).size(22.dp)) {
+            Canvas(Modifier.padding(end = 8.dp).size(22.dp)) {
                 val r = size.minDimension / 2 - 2.dp.toPx()
                 val w = 2.5.dp.toPx()
                 drawCircle(c.accent, r, style = Stroke(w))
@@ -276,14 +276,19 @@ fun ScreenHeading(text: String, modifier: Modifier = Modifier, style: TextStyle 
 
 /** Título de uma tela aberta por cima das abas, com o botão de voltar. */
 @Composable
-fun SubpageHeader(title: String, onBack: () -> Unit, actions: @Composable RowScope.() -> Unit = {}) {
+fun SubpageHeader(
+    title: String,
+    onBack: () -> Unit,
+    tint: Color = Lumen.colors.muted,
+    actions: @Composable RowScope.() -> Unit = {},
+) {
     Row(
         Modifier
             .fillMaxWidth()
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        IconAction(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), onClick = onBack)
+        IconAction(Icons.AutoMirrored.Rounded.ArrowBack, stringResource(R.string.action_back), tint = tint, onClick = onBack)
         // Título comprido (nome de playlist) não vira recorte: cortaria letras.
         if (title.length <= 14) {
             ScreenHeading(title, Modifier.weight(1f).padding(start = 4.dp), LumenText.section)
@@ -414,7 +419,7 @@ fun LumenButton(
             .clip(CircleShape)
             .background(fill)
             .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 18.dp, vertical = 10.dp),
+            .padding(horizontal = 16.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -468,8 +473,8 @@ fun Choice(
             .background(if (selected) c.selected else c.card)
             .border(Lumen.dimens.border, if (!selected) c.border else if (c.cardLine == Color.Transparent) c.selected else c.text, CircleShape)
             .selectable(selected, role = Role.RadioButton, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (icon != null) Icon(icon, null, tint = ink, modifier = Modifier.size(18.dp))
@@ -495,7 +500,7 @@ fun SwitchRow(
             // A linha inteira alterna; a chave sozinha é um alvo pequeno.
             .toggleable(checked, role = Role.Switch, onValueChange = onChange)
             .heightIn(min = 56.dp)
-            .padding(vertical = 6.dp),
+            .padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -550,12 +555,12 @@ fun LumenTextField(
                     .clip(shape)
                     .background(c.input)
                     .border(Lumen.dimens.border, if (focused) c.accentText else c.border, shape)
-                    .padding(start = 14.dp, end = 4.dp),
+                    .padding(start = 12.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 if (icon != null) Icon(icon, null, tint = c.muted, modifier = Modifier.size(22.dp))
-                Box(Modifier.weight(1f).padding(vertical = 10.dp)) {
+                Box(Modifier.weight(1f).padding(vertical = 8.dp)) {
                     if (value.isEmpty()) {
                         Text(
                             placeholder,
