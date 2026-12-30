@@ -127,7 +127,7 @@ fun LinkNewsDialog(playlist: PlaylistEntity, url: String, onDismiss: () -> Unit)
             failed -> Text(stringResource(R.string.import_error), style = LumenText.body.copy(color = Lumen.colors.danger))
             found == null -> Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(14.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 CircularProgressIndicator(Modifier.size(26.dp), color = Lumen.colors.accent)
                 Text(stringResource(R.string.import_fetching), style = LumenText.body)

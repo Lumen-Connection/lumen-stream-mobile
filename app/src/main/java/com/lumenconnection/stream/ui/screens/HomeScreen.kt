@@ -73,9 +73,6 @@ import com.lumenconnection.stream.ui.formatDuration
 import com.lumenconnection.stream.ui.theme.Lumen
 import com.lumenconnection.stream.ui.theme.LumenText
 import com.lumenconnection.stream.ui.theme.onColor
-import com.lumenconnection.stream.util.Greeting
-import java.util.Calendar
-import kotlin.random.Random
 
 private const val SHELF = 12
 
@@ -113,7 +110,7 @@ fun HomeScreen(open: (String) -> Unit) {
                 ) {
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
                         LumenButton(
                             stringResource(R.string.home_download_first),
@@ -180,16 +177,13 @@ fun HomeScreen(open: (String) -> Unit) {
 
 @Composable
 private fun Header(onSettings: () -> Unit) {
-    // Sorteada uma vez por entrada na tela, para não trocar a cada redesenho.
-    val hour = remember { Calendar.getInstance().get(Calendar.HOUR_OF_DAY) }
-    val variant = remember { Random.nextInt(1000) }
     Row(
-        Modifier.padding(start = Lumen.dimens.margin, end = 4.dp, top = 10.dp),
+        Modifier.padding(start = Lumen.dimens.margin, end = 4.dp, top = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         BrandSymbol(Modifier.height(26.dp).padding(end = 12.dp))
         Text(
-            stringResource(Greeting.resFor(hour, variant)),
+            stringResource(R.string.nav_home),
             style = LumenText.title,
             modifier = Modifier.weight(1f).semantics { heading() },
         )
@@ -212,7 +206,7 @@ private fun Shortcut(label: String, onClick: () -> Unit, modifier: Modifier, cov
             style = LumenText.small.copy(color = Lumen.colors.text, fontWeight = FontWeight.SemiBold),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = 10.dp),
+            modifier = Modifier.padding(horizontal = 8.dp),
         )
     }
 }
@@ -263,7 +257,7 @@ private fun Shelf(title: String, tracks: List<TrackEntity>) {
                         style = LumenText.small.copy(color = Lumen.colors.text, fontWeight = FontWeight.SemiBold),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.padding(top = 6.dp),
+                        modifier = Modifier.padding(top = 8.dp),
                     )
                     Text(track.artist, style = LumenText.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Spacer(Modifier.height(4.dp))

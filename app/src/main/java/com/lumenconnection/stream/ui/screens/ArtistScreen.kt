@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -51,8 +50,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -65,6 +62,8 @@ import com.lumenconnection.stream.library.ArtistRuleEntity
 import com.lumenconnection.stream.library.Artists
 import com.lumenconnection.stream.library.TrackEntity
 import com.lumenconnection.stream.media.CoverStore
+import com.lumenconnection.stream.ui.CoverPage
+import com.lumenconnection.stream.ui.PageArt
 import com.lumenconnection.stream.ui.EmptyState
 import com.lumenconnection.stream.ui.IconAction
 import com.lumenconnection.stream.ui.LumenDialog
@@ -74,7 +73,6 @@ import com.lumenconnection.stream.ui.Notices
 import com.lumenconnection.stream.ui.Routes
 import com.lumenconnection.stream.ui.SectionTitle
 import com.lumenconnection.stream.ui.Selection
-import com.lumenconnection.stream.ui.SelectionBar
 import com.lumenconnection.stream.ui.SubpageHeader
 import com.lumenconnection.stream.ui.TrackRow
 import com.lumenconnection.stream.ui.coverFill
@@ -121,7 +119,7 @@ fun ArtistsSection(open: (String) -> Unit) {
     LazyVerticalGrid(
         GridCells.Adaptive(minSize = 100.dp),
         contentPadding = PaddingValues(Lumen.dimens.margin),
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         items(index.list, key = { it.key }) { artist ->
@@ -137,7 +135,7 @@ fun ArtistsSection(open: (String) -> Unit) {
                     style = LumenText.small.copy(color = Lumen.colors.text, fontWeight = FontWeight.SemiBold),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(top = 6.dp),
+                    modifier = Modifier.padding(top = 8.dp),
                 )
                 Text(pluralStringResource(R.plurals.track_count, artist.all.size, artist.all.size), style = LumenText.label)
             }
@@ -172,43 +170,28 @@ fun ArtistScreen(name: String, onBack: () -> Unit) {
     val songsTitle = stringResource(R.string.library_songs)
     val featuredTitle = stringResource(R.string.artist_featured)
 
-    Column(Modifier.fillMaxSize()) {
-        if (selection.active) SelectionBar(selection, all)
-        LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(start = 8.dp, end = 8.dp, bottom = 16.dp)) {
-            item {
-                SubpageHeader("", onBack) {
-                    Box {
-                        IconAction(Icons.Rounded.MoreVert, stringResource(R.string.action_more)) { menu = true }
-                        ArtistMenu(artist, menu, { menu = false }) { fix = it }
-                    }
-                }
+    val image = artist.image.ifBlank { artist.cover?.coverPath.orEmpty() }
+    CoverPage(
+        title = artist.name,
+        art = PageArt(image, artist.cover?.coverColor1.orEmpty(), round = true) { m, _ -> ArtistPhoto(artist, m) },
+        tracks = all,
+        onBack = onBack,
+        selection = selection,
+        actions = {
+            Box {
+                IconAction(Icons.Rounded.MoreVert, stringResource(R.string.action_more), tint = Lumen.colors.text) { menu = true }
+                ArtistMenu(artist, menu, { menu = false }) { fix = it }
             }
-            item {
-                Row(
-                    Modifier.padding(8.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(16.dp),
-                ) {
-                    ArtistPhoto(artist, Modifier.size(116.dp))
-                    Text(
-                        artist.name,
-                        style = LumenText.title,
-                        maxLines = 3,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f).semantics { heading() },
-                    )
-                }
-            }
-            item { PlayAllRow(all, artist.name) }
-            fun section(prefix: String, title: String, tracks: List<TrackEntity>) {
-                if (tracks.isEmpty()) return
-                item(key = prefix) { SectionTitle(title, Modifier.padding(horizontal = 8.dp)) }
-                items(tracks, key = { "$prefix${it.id}" }) { TrackRow(it, tracks, artist.name, selection = selection) }
-            }
-            section("best", bestTitle, best)
-            section("own", songsTitle, artist.tracks)
-            section("guest", featuredTitle, artist.featured)
+        },
+    ) {
+        fun section(prefix: String, title: String, tracks: List<TrackEntity>) {
+            if (tracks.isEmpty()) return
+            item(key = prefix) { SectionTitle(title, Modifier.padding(horizontal = 16.dp)) }
+            items(tracks, key = { "$prefix${it.id}" }) { TrackRow(it, tracks, artist.name, selection = selection, modifier = Modifier.padding(horizontal = 8.dp)) }
         }
+        section("best", bestTitle, best)
+        section("own", songsTitle, artist.tracks)
+        section("guest", featuredTitle, artist.featured)
     }
     ArtistFixes(artist, index, fix, onDismiss = { fix = Fix.None }, onRenamed = { shown = it }, onHidden = onBack)
 }

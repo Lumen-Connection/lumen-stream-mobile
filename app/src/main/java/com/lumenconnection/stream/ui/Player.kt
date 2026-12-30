@@ -4,6 +4,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
@@ -12,7 +13,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -20,16 +20,15 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
@@ -61,6 +60,7 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -72,15 +72,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.lerp
+import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -88,6 +98,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onLongClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -97,12 +108,11 @@ import com.lumenconnection.stream.R
 import com.lumenconnection.stream.library.RepeatMode
 import com.lumenconnection.stream.library.TrackEntity
 import com.lumenconnection.stream.player.PlayerController
+import com.lumenconnection.stream.ui.theme.Bathed
 import com.lumenconnection.stream.ui.theme.LocalScene
 import com.lumenconnection.stream.ui.theme.Lumen
 import com.lumenconnection.stream.ui.theme.LumenText
 import com.lumenconnection.stream.ui.theme.Skin
-import com.lumenconnection.stream.ui.theme.colorFromHex
-import com.lumenconnection.stream.ui.theme.mix
 import com.lumenconnection.stream.ui.theme.rememberSkinImage
 import com.lumenconnection.stream.ui.theme.skinBackdrop
 import com.lumenconnection.stream.ui.theme.skinGoal
@@ -113,7 +123,7 @@ import kotlinx.coroutines.launch
 
 /** Barra de reprodução acima das abas; some quando não há faixa carregada. */
 @Composable
-fun MiniPlayer(onExpand: () -> Unit, modifier: Modifier = Modifier) {
+fun MiniPlayer(sheet: PlayerSheet, onSettle: (Boolean) -> Unit, modifier: Modifier = Modifier) {
     val c = Lumen.colors
     val track = PlayerController.currentTrack.collectAsStateWithLifecycle().value ?: return
     val playing by PlayerController.isPlaying.collectAsStateWithLifecycle()
@@ -123,31 +133,26 @@ fun MiniPlayer(onExpand: () -> Unit, modifier: Modifier = Modifier) {
 
     Column(
         modifier
-            .padding(horizontal = 8.dp, vertical = 6.dp)
+            .padding(horizontal = 8.dp, vertical = 8.dp)
             .fillMaxWidth()
+            .onGloballyPositioned { sheet.bar = it.place() }
             .clip(RoundedCornerShape(Lumen.dimens.radius))
             .background(c.accentSoft)
             .combinedClickable(
                 onClickLabel = stringResource(R.string.player_open),
                 onLongClickLabel = stringResource(R.string.action_more),
                 onLongClick = { menuOpen = true },
-                onClick = onExpand,
+                onClick = { onSettle(true) },
             )
-            // Puxar para cima abre, como em qualquer player.
-            .pointerInput(Unit) {
-                var dragged = 0f
-                detectVerticalDragGestures(
-                    onDragStart = { dragged = 0f },
-                    onDragEnd = { if (dragged < -60f) onExpand() },
-                ) { _, dy -> dragged += dy }
-            },
+            // Puxar para cima abre, e a tela acompanha o dedo.
+            .dragsPlayer(sheet, onSettle),
     ) {
         Row(
-            Modifier.padding(start = 8.dp, top = 6.dp, bottom = 6.dp, end = 2.dp),
+            Modifier.padding(start = 8.dp, top = 8.dp, bottom = 8.dp, end = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            TrackCover(track, Modifier.size(44.dp))
+            TrackCover(track, Modifier.size(44.dp).onGloballyPositioned { sheet.cover = it.place() })
             Column(Modifier.weight(1f)) {
                 Text(track.title, style = LumenText.body, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(
@@ -211,9 +216,17 @@ private fun PlayPause(playing: Boolean, tint: Color) = IconAction(
 
 /** "Tocando agora" em tela cheia, com a fila a um toque. */
 @Composable
-fun NowPlaying(onClose: () -> Unit, onSound: () -> Unit) {
-    val c = Lumen.colors
+fun NowPlaying(sheet: PlayerSheet, onSettle: (Boolean) -> Unit, onSound: () -> Unit) {
     val track = PlayerController.currentTrack.collectAsStateWithLifecycle().value ?: return
+    Bathed(rememberTone(track.coverPath, track.coverColor1).takeIf { Lumen.appearance.coverPages }) {
+        PlayerScreen(track, sheet, onSettle, onSound)
+    }
+}
+
+@Composable
+private fun PlayerScreen(track: TrackEntity, sheet: PlayerSheet, onSettle: (Boolean) -> Unit, onSound: () -> Unit) {
+    val c = Lumen.colors
+    val onClose = { onSettle(false) }
     var showQueue by remember { mutableStateOf(false) }
     var showLyrics by rememberSaveable { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
@@ -223,27 +236,37 @@ fun NowPlaying(onClose: () -> Unit, onSound: () -> Unit) {
 
     if (editing) EditTrackDialog(track) { editing = false }
 
-    // O alto da tela puxa a cor da capa; embaixo volta ao fundo do tema, onde
-    // ficam os textos e controles.
-    val tint = mix(c.bg, colorFromHex(track.coverColor1) ?: c.accent, if (c.dark) 0.34f else 0.22f)
+    // O lugar da capa na tela aberta, medido pelo próprio layout.
+    var slot by remember { mutableStateOf(Rect.Zero) }
+    var beside by remember { mutableStateOf(false) }
+    var upright by remember { mutableStateOf(true) }
+    val corner = with(LocalDensity.current) { Lumen.dimens.radius.toPx() }
     Box(
         Modifier
             .fillMaxSize()
+            .graphicsLayer {
+                val t = sheet.at.value
+                // No começo a barra ainda aparece por baixo: o texto dela some, não pula.
+                alpha = smooth(0f, 0.12f, t)
+                shape = SheetShape(sheet.bar, corner, t)
+                clip = t < 1f
+            }
             .background(c.bg)
-            .background(Brush.verticalGradient(0f to tint, 0.55f to c.bg))
             .skinBackdrop()
             // Segura os toques: embaixo continua a tela que estava aberta.
-            .pointerInput(Unit) {
-                var dragged = 0f
-                detectVerticalDragGestures(
-                    onDragStart = { dragged = 0f },
-                    onDragEnd = { if (dragged > 160f) onClose() },
-                ) { _, dy -> dragged += dy }
-            }
-            .safeDrawingPadding(),
+            .pointerInput(Unit) { detectTapGestures { } }
+            .dragsPlayer(sheet, onSettle),
         contentAlignment = Alignment.TopCenter,
     ) {
-        Column(Modifier.widthIn(max = 900.dp).fillMaxSize().padding(horizontal = 8.dp)) {
+        PlayerArt(track, sheet, slot, upright, shown = !showQueue && (!showLyrics || beside))
+        Column(
+            Modifier
+                .graphicsLayer { alpha = smooth(0.1f, 0.55f, sheet.at.value) }
+                .safeDrawingPadding()
+                .widthIn(max = 900.dp)
+                .fillMaxSize()
+                .padding(horizontal = 8.dp),
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconAction(Icons.Rounded.KeyboardArrowDown, stringResource(R.string.player_close), tint = c.text, iconSize = 30.dp, onClick = onClose)
                 Column(Modifier.weight(1f).padding(start = 48.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -262,9 +285,13 @@ fun NowPlaying(onClose: () -> Unit, onSound: () -> Unit) {
                 val wide = maxWidth > maxHeight
                 // Com espaço sobrando, a letra fica ao lado da capa em vez de no lugar dela.
                 val aside = wide && maxWidth >= 720.dp && maxHeight >= 560.dp && showLyrics && !showQueue
+                SideEffect { beside = aside; upright = !wide }
                 val art: @Composable (Modifier) -> Unit = { m ->
-                    if (showQueue) QueueList(m) else if (showLyrics && !aside) LyricsPane(track, m) else Box(m, contentAlignment = Alignment.Center) {
-                        Vinyl(track, Modifier.sizeIn(maxWidth = 380.dp, maxHeight = 380.dp).fillMaxSize().aspectRatio(1f).holdForMenu { menuOpen = true })
+                    Box(m.onGloballyPositioned { slot = it.place() }) {
+                        val whole = Modifier.fillMaxSize()
+                        // A capa é desenhada atrás, por [PlayerArt]: aqui fica só o toque dela.
+                        if (showQueue) QueueList(whole) else if (showLyrics && !aside) LyricsPane(track, whole)
+                        else Box(whole.holdForMenu { menuOpen = true })
                     }
                 }
                 val controls: @Composable (Modifier) -> Unit = { m ->
@@ -366,7 +393,7 @@ private fun Controls(
             ) { PlayerController.cycleRepeatMode() }
         }
         FlowRow(
-            Modifier.fillMaxWidth().padding(top = 10.dp),
+            Modifier.fillMaxWidth().padding(top = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
@@ -452,7 +479,22 @@ private fun SeekBar() {
     var scrub by remember { mutableStateOf<Float?>(null) }
     val shown = scrub?.let { (it * duration).toLong() } ?: position
     val label = stringResource(R.string.player_position)
-    Column(Modifier.padding(top = 6.dp)) {
+    BoxWithConstraints(Modifier.padding(top = 8.dp)) {
+        val track = maxWidth
+        scrub?.let { at ->
+            // O tempo acompanha o dedo, acima dele para não ficar tapado.
+            Text(
+                if (shown <= 0) "0:00" else formatDuration(shown),
+                style = LumenText.body.copy(color = c.onAccent, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center),
+                modifier = Modifier
+                    .offset(x = ((track - 20.dp) * at + 10.dp - 32.dp).coerceIn(0.dp, track - 64.dp), y = (-28).dp)
+                    .width(64.dp)
+                    .clip(RoundedCornerShape(Lumen.dimens.radiusSm))
+                    .background(c.accent)
+                    .padding(vertical = 4.dp),
+            )
+        }
+        Column {
         val value = scrub ?: fraction(position, duration)
         val onChange: (Float) -> Unit = { scrub = it }
         val onDone = {
@@ -501,6 +543,92 @@ private fun SeekBar() {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(if (shown <= 0) "0:00" else formatDuration(shown), style = LumenText.label)
             Text(formatDuration(duration), style = LumenText.label)
+        }
+        }
+    }
+}
+
+/**
+ * A capa do player. É a mesma da barra: viaja de lá até o lugar dela. De borda a
+ * borda quando a imagem aguenta, dissolvendo no fundo; senão, um cartão.
+ */
+@Composable
+private fun PlayerArt(track: TrackEntity, sheet: PlayerSheet, slot: Rect, upright: Boolean, shown: Boolean) {
+    val look = Lumen.appearance
+    val motion = Lumen.motion
+    val playing by PlayerController.isPlaying.collectAsStateWithLifecycle()
+    val sharp = rememberSharp(track.coverPath)
+    val visible by animateFloatAsState(if (shown) 1f else 0f, tween(if (motion) 200 else 0), label = "capa")
+    // Na pausa a capa recolhe um pouco: dá para ver de longe que parou.
+    val rest by animateFloatAsState(if (playing) 0f else 1f, tween(if (motion) 320 else 0), label = "pausa")
+    if (slot.isEmpty) return
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val density = LocalDensity.current
+        val across = constraints.maxWidth.toFloat()
+        val melts = upright && sharp && !look.vinyl && !look.highContrast && maxWidth < 600.dp
+        val full = if (melts) {
+            Rect(Offset(0f, ((slot.bottom - across) / 2f).coerceAtLeast(0f)), Size(across, across))
+        } else {
+            val most = with(density) { (if (sharp || look.vinyl) 380.dp else 300.dp).toPx() }
+            val side = minOf(slot.width, slot.height, most)
+            Rect(Offset(slot.center.x - side / 2, slot.center.y - side / 2), Size(side, side))
+        }
+        if (track.coverPath.isNotBlank() && !look.highContrast && LocalScene.current == null) {
+            BlurredArt(
+                track.coverPath,
+                Modifier
+                    .fillMaxWidth()
+                    .height(with(density) { slot.bottom.toDp() } + 48.dp)
+                    .graphicsLayer { alpha = (0.2f + 0.3f * visible) * smooth(0.1f, 0.6f, sheet.at.value) }
+                    .dissolve(Brush.verticalGradient(0.4f to Color.Black, 1f to Color.Transparent)),
+            )
+        }
+        val small = with(density) { 8.dp.toPx() }
+        val round = with(density) { if (look.vinyl) full.width / 2 else if (melts) 0f else Lumen.dimens.radiusLg.toPx() }
+        Box(
+            Modifier
+                .size(with(density) { full.width.toDp() }, with(density) { full.height.toDp() })
+                .graphicsLayer {
+                    val t = sheet.at.value
+                    val now = if (sheet.cover.isEmpty) full else lerp(sheet.cover, full, t)
+                    val calm = if (melts || look.vinyl) 1f else 1f - 0.07f * rest * t
+                    val scale = now.width / full.width * calm
+                    transformOrigin = TransformOrigin(0f, 0f)
+                    scaleX = scale
+                    scaleY = scale
+                    translationX = now.left + now.width * (1f - calm) / 2
+                    translationY = now.top + now.height * (1f - calm) / 2
+                    alpha = maxOf(visible, 1f - t)
+                    shape = RoundedCornerShape((small + (round - small) * t) / scale)
+                    clip = round > 0f || t < 1f
+                },
+        ) {
+            if (look.vinyl) Vinyl(track, Modifier.fillMaxSize())
+            else if (melts) Box(
+                Modifier
+                    .fillMaxSize()
+                    .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+                    .drawWithContent {
+                        drawContent()
+                        // As bordas só se apagam quando a capa chega: na barra ela é um quadrado inteiro.
+                        val edge = Color.Black.copy(alpha = 1f - sheet.at.value)
+                        drawRect(
+                            Brush.verticalGradient(0f to edge, 0.16f to Color.Black, 0.68f to Color.Black, 1f to edge),
+                            blendMode = BlendMode.DstIn,
+                        )
+                    }
+                    .clipToBounds(),
+            ) {
+                TrackCover(
+                    track,
+                    Modifier.fillMaxSize().graphicsLayer {
+                        val near = 1f + 0.06f * (1f - rest) * sheet.at.value
+                        scaleX = near
+                        scaleY = near
+                    },
+                    radius = 0.dp,
+                )
+            } else TrackCover(track, Modifier.fillMaxSize(), radius = 0.dp)
         }
     }
 }

@@ -203,6 +203,40 @@ fun lumenColors(seed: Palette, accentOverride: Color? = null, highContrast: Bool
     )
 }
 
+/**
+ * O tema banhado na cor de uma capa: continua claro ou escuro, e o contraste segue
+ * garantido por [lumenColors]. Os números são os do desktop.
+ */
+fun Palette.bathed(cover: Color): Palette {
+    val pole = if (isDark) Color.Black else Color.White
+    val ground = mix(bg, mix(pole, cover, if (isDark) 0.28f else 0.16f), 0.88f)
+    return copy(
+        bg = ground,
+        card = mix(card, mix(pole, cover, if (isDark) 0.42f else 0.07f), 0.88f),
+        muted = mix(text, ground, 0.32f),
+        accent = mix(cover, if (isDark) Color.White else Color.Black, 0.35f),
+    )
+}
+
+/** Entre dois conjuntos de cores, para a troca de capa passar em vez de saltar. */
+fun between(a: LumenColors, b: LumenColors, t: Float) = LumenColors(
+    dark = b.dark,
+    bg = mix(a.bg, b.bg, t),
+    bar = mix(a.bar, b.bar, t),
+    card = mix(a.card, b.card, t),
+    hover = mix(a.hover, b.hover, t),
+    input = mix(a.input, b.input, t),
+    border = mix(a.border, b.border, t),
+    text = mix(a.text, b.text, t),
+    muted = mix(a.muted, b.muted, t),
+    faint = mix(a.faint, b.faint, t),
+    accent = mix(a.accent, b.accent, t),
+    accentText = mix(a.accentText, b.accentText, t),
+    accentSoft = mix(a.accentSoft, b.accentSoft, t),
+    onAccent = mix(a.onAccent, b.onAccent, t),
+    danger = mix(a.danger, b.danger, t),
+)
+
 /** Mistura em sRGB: `t = 0` devolve [a], `t = 1` devolve [b]. */
 fun mix(a: Color, b: Color, t: Float): Color {
     fun ch(x: Float, y: Float) = ((x + (y - x) * t) * 255f).roundToInt().coerceIn(0, 255)

@@ -120,12 +120,12 @@ fun CareScreen(onBack: () -> Unit, open: (String) -> Unit) = SettingsPage(string
                 { if (if (what == Finder.What.Info) onlineInfo else onlineLyrics) start(what) else asking = what },
                 enabled = !running,
                 kind = ButtonKind.Soft,
-                modifier = Modifier.padding(top = 10.dp),
+                modifier = Modifier.padding(top = 8.dp),
             )
         }
     }
     LumenCard {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(Icons.Rounded.GraphicEq, null, tint = Lumen.colors.muted)
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.care_sound), style = LumenText.body)
@@ -162,7 +162,7 @@ private fun CareCard(
     onOpen: () -> Unit,
     action: @Composable () -> Unit = {},
 ) = LumenCard(onClick = if (count > 0) onOpen else null) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(if (count == 0) Icons.Rounded.CheckCircle else icon, null, tint = if (count == 0) Lumen.colors.accentText else Lumen.colors.muted)
         Column(Modifier.weight(1f)) {
             Text(stringResource(title), style = LumenText.body)
@@ -183,7 +183,7 @@ private fun ProgressCard(p: Finder.Progress, onReview: () -> Unit) = LumenCard {
     Text(
         stringResource(R.string.care_progress, p.done, p.total, p.hits),
         style = LumenText.small,
-        modifier = Modifier.padding(vertical = 6.dp),
+        modifier = Modifier.padding(vertical = 8.dp),
     )
     p.busy?.let { Text(stringResource(if (it) R.string.online_busy else R.string.online_offline), style = LumenText.small.copy(color = Lumen.colors.danger)) }
     ProgressLine(p.done.toFloat() / p.total.coerceAtLeast(1), Modifier.padding(vertical = 8.dp))

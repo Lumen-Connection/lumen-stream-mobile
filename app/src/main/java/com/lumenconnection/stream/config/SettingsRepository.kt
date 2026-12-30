@@ -43,6 +43,10 @@ data class Appearance(
     /** Cor em "#rrggbb"; nulo usa o destaque do próprio tema. */
     val accent: String? = null,
     val accentFromCover: Boolean = false,
+    /** Playlists e artistas abrem nas cores da capa. */
+    val coverPages: Boolean = true,
+    /** Disco girando no player, no lugar da capa. */
+    val vinyl: Boolean = false,
     val highContrast: Boolean = false,
     val compact: Boolean = false,
     val reduceMotion: Boolean = false,
@@ -87,6 +91,8 @@ class SettingsRepository(private val context: Context) {
         val LIGHT_PALETTE = stringPreferencesKey("light_palette")
         val ACCENT = stringPreferencesKey("accent")
         val ACCENT_FROM_COVER = booleanPreferencesKey("accent_from_cover")
+        val COVER_PAGES = booleanPreferencesKey("cover_pages")
+        val VINYL = booleanPreferencesKey("vinyl")
         val REDUCE_MOTION = booleanPreferencesKey("reduce_motion")
         val LANGUAGE = stringPreferencesKey("language")
         val SOUND = stringPreferencesKey("sound")
@@ -166,6 +172,8 @@ class SettingsRepository(private val context: Context) {
             lightPalette = it[Keys.LIGHT_PALETTE] ?: DEFAULT_LIGHT,
             accent = it[Keys.ACCENT],
             accentFromCover = it[Keys.ACCENT_FROM_COVER] ?: false,
+            coverPages = it[Keys.COVER_PAGES] ?: true,
+            vinyl = it[Keys.VINYL] ?: false,
             highContrast = it[Keys.HIGH_CONTRAST] ?: false,
             compact = it[Keys.COMPACT] ?: false,
             reduceMotion = it[Keys.REDUCE_MOTION] ?: false,
@@ -181,6 +189,8 @@ class SettingsRepository(private val context: Context) {
         if (hex == null) it.remove(Keys.ACCENT) else it[Keys.ACCENT] = hex
     }
     suspend fun setAccentFromCover(value: Boolean) = edit { it[Keys.ACCENT_FROM_COVER] = value }
+    suspend fun setCoverPages(value: Boolean) = edit { it[Keys.COVER_PAGES] = value }
+    suspend fun setVinyl(value: Boolean) = edit { it[Keys.VINYL] = value }
     suspend fun setHighContrast(value: Boolean) = edit { it[Keys.HIGH_CONTRAST] = value }
     suspend fun setCompact(value: Boolean) = edit { it[Keys.COMPACT] = value }
     suspend fun setReduceMotion(value: Boolean) = edit { it[Keys.REDUCE_MOTION] = value }

@@ -1,7 +1,8 @@
 package com.lumenconnection.stream.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,7 +32,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -103,20 +103,22 @@ private fun LyricLines(lines: List<LyricLine>, other: List<String>, now: Int?, m
                 Modifier
                     .fillMaxWidth()
                     .then(if (at != null) Modifier.clickable { PlayerController.seek(at) } else Modifier)
-                    .padding(horizontal = 8.dp, vertical = 7.dp),
+                    .padding(horizontal = 8.dp, vertical = 8.dp),
             ) {
                 val current = now == null || i == now
+                // O verso de agora acende; os outros esperam apagados.
+                val ink by animateColorAsState(if (current) c.text else c.faint, tween(if (motion) 260 else 0), label = "verso")
                 Text(
                     line.text.ifEmpty { "♪" },
                     style = LumenText.section.copy(
                         fontSize = 22.sp,
                         lineHeight = 29.sp,
                         fontWeight = FontWeight.Bold,
-                        color = if (current) c.text else c.muted,
+                        color = ink,
                     ),
                 )
                 if (other[i].isNotEmpty()) {
-                    Text(other[i], style = LumenText.body.copy(color = if (current) c.accentText else c.muted))
+                    Text(other[i], style = LumenText.body.copy(color = if (current) c.accentText else c.faint))
                 }
             }
         }

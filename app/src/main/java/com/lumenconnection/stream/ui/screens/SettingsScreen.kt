@@ -4,7 +4,6 @@ import androidx.compose.material.icons.rounded.Checklist
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -60,6 +59,7 @@ import com.lumenconnection.stream.ui.SectionTitle
 import com.lumenconnection.stream.ui.SubpageHeader
 import com.lumenconnection.stream.ui.SwitchRow
 import com.lumenconnection.stream.ui.UpdateSettingsCard
+import com.lumenconnection.stream.ui.Notices
 import com.lumenconnection.stream.ui.theme.Lumen
 import com.lumenconnection.stream.ui.theme.LumenText
 import kotlinx.coroutines.launch
@@ -127,7 +127,7 @@ fun SettingsScreen(onBack: () -> Unit, open: (String) -> Unit) {
 
 @Composable
 fun LinkCard(icon: ImageVector, title: Int, subtitle: String, onClick: () -> Unit) = LumenCard(onClick = onClick) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         Icon(icon, null, tint = Lumen.colors.muted)
         Column(Modifier.weight(1f)) {
             Text(stringResource(title), style = LumenText.body)
@@ -139,7 +139,7 @@ fun LinkCard(icon: ImageVector, title: Int, subtitle: String, onClick: () -> Uni
 
 @Composable
 private fun CardTitle(title: Int) =
-    Text(stringResource(title), style = LumenText.body, modifier = Modifier.padding(bottom = 10.dp))
+    Text(stringResource(title), style = LumenText.body, modifier = Modifier.padding(bottom = 8.dp))
 
 @Composable
 private fun LanguageCard() {
@@ -172,6 +172,7 @@ private fun EngineCard() {
     val scope = rememberCoroutineScope()
     val engine by settings.engine.collectAsStateWithLifecycle(Engine.AUTO)
     var updating by remember { mutableStateOf(false) }
+    var updated by remember { mutableStateOf(false) }
     LumenCard {
         CardTitle(R.string.settings_engine)
         Choices(
@@ -183,7 +184,13 @@ private fun EngineCard() {
             engine,
         ) { scope.launch { settings.setEngine(it) } }
         LumenButton(
-            stringResource(if (updating) R.string.update_checking else R.string.settings_update_ytdlp),
+            stringResource(
+                when {
+                    updating -> R.string.update_checking
+                    updated -> R.string.ytdlp_updated
+                    else -> R.string.settings_update_ytdlp
+                },
+            ),
             enabled = !updating,
             kind = ButtonKind.Soft,
             modifier = Modifier.padding(top = 12.dp),
@@ -192,11 +199,8 @@ private fun EngineCard() {
                 scope.launch {
                     val ok = YtDlpEngine.update(context.applicationContext)
                     updating = false
-                    Toast.makeText(
-                        context,
-                        if (ok) R.string.ytdlp_updated else R.string.ytdlp_update_failed,
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    updated = ok
+                    if (!ok) Notices.show(context.resources.getString(R.string.ytdlp_update_failed))
                 }
             },
         )

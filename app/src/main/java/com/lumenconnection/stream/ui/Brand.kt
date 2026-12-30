@@ -27,7 +27,7 @@ fun BrandLogo(modifier: Modifier = Modifier) {
     val name = stringResource(R.string.app_name)
     Row(
         modifier.clearAndSetSemantics { contentDescription = name },
-        Arrangement.spacedBy(14.dp),
+        Arrangement.spacedBy(12.dp),
         Alignment.CenterVertically,
     ) {
         BrandSymbol(Modifier.height(40.dp))

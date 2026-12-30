@@ -22,6 +22,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.PlaylistAdd
 import androidx.compose.material.icons.automirrored.rounded.QueueMusic
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Edit
@@ -60,7 +61,11 @@ import com.lumenconnection.stream.player.PlayerController
 import com.lumenconnection.stream.ui.theme.Lumen
 import com.lumenconnection.stream.ui.theme.LumenText
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/** Tempo de ler a confirmação no item do menu. */
+private const val CONFIRM_MS = 700L
 
 private enum class TrackDialog { None, Playlists, Edit, Delete, Path, Sheet }
 
@@ -80,6 +85,15 @@ fun TrackMenu(
     var dialog by remember { mutableStateOf(TrackDialog.None) }
     val open = LocalOpen.current
 
+    // O item que acabou de agir mostra que deu certo antes de o menu fechar.
+    var done by remember { mutableStateOf<Int?>(null) }
+    LaunchedEffect(done) {
+        if (done == null) return@LaunchedEffect
+        delay(CONFIRM_MS)
+        onDismiss()
+        done = null
+    }
+
     fun act(block: () -> Unit) {
         onDismiss()
         block()
@@ -90,8 +104,10 @@ fun TrackMenu(
         val paired by Graph.settings.pairedServer.collectAsStateWithLifecycle(null)
         val facts by Graph.facts.collectAsStateWithLifecycle()
         val artists by Graph.artists.collectAsStateWithLifecycle()
-        MenuItem(Icons.AutoMirrored.Rounded.QueueMusic, R.string.queue_add_to) {
-            act { PlayerController.enqueue(track) }
+        if (done == R.string.queue_added) MenuItem(Icons.Rounded.Check, R.string.queue_added) {}
+        else MenuItem(Icons.AutoMirrored.Rounded.QueueMusic, R.string.queue_add_to) {
+            if (done == null) PlayerController.enqueue(track)
+            done = R.string.queue_added
         }
         if (!track.isRemoteOnly) {
             MenuItem(Icons.Rounded.Radio, R.string.radio_start) { act { scope.launch { startRadio(context.resources, track) } } }
@@ -117,15 +133,12 @@ fun TrackMenu(
         MenuItem(Icons.Rounded.Info, R.string.sheet_title) { act { dialog = TrackDialog.Sheet } }
         val remoteId = track.remoteId
         if (remoteId != null && paired != null) {
-            MenuItem(Icons.Rounded.Computer, R.string.remote_play) {
-                act {
-                    scope.launch {
-                        val problem = RemoteControl.send("play") { put("trackId", remoteId) }
-                        Notices.show(
-                            if (problem == null) context.resources.getString(R.string.remote_playing, track.title)
-                            else context.resources.getString(problem.text)
-                        )
-                    }
+            if (done == R.string.remote_playing) MenuItem(Icons.Rounded.Check, R.string.remote_playing) {}
+            else MenuItem(Icons.Rounded.Computer, R.string.remote_play) {
+                scope.launch {
+                    val problem = RemoteControl.send("play") { put("trackId", remoteId) }
+                    if (problem == null) done = R.string.remote_playing
+                    else act { Notices.show(context.resources.getString(problem.text)) }
                 }
             }
         }

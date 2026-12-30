@@ -137,7 +137,7 @@ fun RecapScreen(onBack: () -> Unit) = SettingsPage(stringResource(R.string.recap
 private fun TopList(title: String, list: List<Top>, artist: Boolean) = LumenCard {
     Text(title, style = LumenText.section)
     list.forEachIndexed { i, t ->
-        Row(Modifier.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(Modifier.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("${i + 1}", style = LumenText.body.copy(color = Lumen.colors.muted), modifier = Modifier.widthIn(min = 24.dp))
             Column(Modifier.weight(1f)) {
                 Text(t.name, style = LumenText.body, maxLines = 1, overflow = TextOverflow.Ellipsis)

@@ -82,7 +82,7 @@ fun LumenDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = c.card,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(Lumen.dimens.radiusLg),
         title = { Text(title, style = LumenText.section) },
         text = {
             Column(
@@ -218,11 +218,11 @@ internal fun ColumnScope.EditTrackFields(
     failed: Boolean,
     onAdjust: (() -> Unit)? = null,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
         val choose = stringResource(R.string.song_cover_choose)
         Box(
             Modifier.size(96.dp)
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(Lumen.dimens.radius))
                 .background(coverFill(track.coverColor1, track.coverColor2))
                 .selectable(selected = false, role = Role.Button, onClick = onPick)
                 .semantics { contentDescription = choose },
@@ -250,7 +250,7 @@ internal fun ColumnScope.EditTrackFields(
     Field(R.string.sort_title, draft.title) { onDraft(draft.copy(title = it)) }
     Field(R.string.song_artist, draft.artist) { onDraft(draft.copy(artist = it)) }
     Field(R.string.song_album, draft.album) { onDraft(draft.copy(album = it)) }
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Box(Modifier.weight(1.6f)) { Field(R.string.song_genre, draft.genre) { onDraft(draft.copy(genre = it)) } }
         Box(Modifier.weight(1f)) { Field(R.string.song_year, draft.year, number = true) { onDraft(draft.copy(year = it)) } }
     }

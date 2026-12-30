@@ -1,5 +1,7 @@
 package com.lumenconnection.stream.sync
 
+import androidx.annotation.StringRes
+import com.lumenconnection.stream.R
 import android.content.Context
 import android.net.Uri
 import android.util.Log
@@ -57,7 +59,13 @@ object SyncEngine {
         data class Failed(val reason: Reason) : State
     }
 
-    enum class Reason { UNAUTHORIZED, PROTOCOL, NETWORK, UNKNOWN }
+    /** Por que parou, com o que a pessoa pode fazer. */
+    enum class Reason(@param:StringRes val text: Int) {
+        UNAUTHORIZED(R.string.sync_revoked),
+        PROTOCOL(R.string.sync_proto_mismatch),
+        NETWORK(R.string.sync_unreachable),
+        UNKNOWN(R.string.sync_unreachable),
+    }
 
     private val _state = MutableStateFlow<State>(State.Idle)
     val state: StateFlow<State> = _state.asStateFlow()

@@ -98,13 +98,7 @@ private fun PairedCard(server: PairedServer) {
         val status = when (val s = state) {
             SyncEngine.State.Pushing, SyncEngine.State.Pulling -> stringResource(R.string.sync_in_progress)
             is SyncEngine.State.Downloading -> stringResource(R.string.sync_downloading_files, s.done, s.total)
-            is SyncEngine.State.Failed -> stringResource(
-                when (s.reason) {
-                    SyncEngine.Reason.UNAUTHORIZED -> R.string.sync_revoked
-                    SyncEngine.Reason.PROTOCOL -> R.string.sync_proto_mismatch
-                    else -> R.string.sync_unreachable
-                }
-            )
+            is SyncEngine.State.Failed -> stringResource(s.reason.text)
             else -> if (lastAt > 0) {
                 stringResource(
                     R.string.sync_last_at,

@@ -193,7 +193,7 @@ fun PathDialog(from: TrackEntity, onDismiss: () -> Unit) {
                 Row(
                     Modifier.fillMaxWidth().clickable { to = t }.heightIn(min = 52.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     TrackCover(t, Modifier.size(38.dp))
                     Column {
@@ -221,7 +221,7 @@ fun ThisTimeBanner(plays: List<PlayEntity>?, modifier: Modifier = Modifier) {
     val (year, ids) = memory ?: return
     val name = stringResource(R.string.this_time_name, year)
     LumenCard(modifier, onClick = { scope.launch { playMemory(ids, name) } }) {
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Icon(Icons.Rounded.History, null, tint = Lumen.colors.muted)
             Column(Modifier.weight(1f)) {
                 Text(stringResource(R.string.this_time_title, year), style = LumenText.body)

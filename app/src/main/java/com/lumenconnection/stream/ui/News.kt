@@ -19,6 +19,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import com.lumenconnection.stream.library.Smart
+import androidx.compose.material.icons.rounded.SwipeUp
+import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Event
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Computer
@@ -85,6 +88,49 @@ object News {
 
     /** Da mais nova para a mais antiga. */
     val releases = listOf(
+        Release(
+            "2.7.3",
+            main = listOf(
+                Item(
+                    Icons.Rounded.Image,
+                    Text("A capa manda na tela", "The cover sets the scene"),
+                    Text(
+                        "Playlists, artistas e listas abrem com a capa grande, que se dissolve no fundo, e as cores da página saem dela. Dá para desligar em Aparência.",
+                        "Playlists, artists and lists open with a large cover that melts into the background, and the page takes its colours from it. You can turn this off in Appearance.",
+                    ),
+                    Routes.APPEARANCE,
+                ),
+                Item(
+                    Icons.Rounded.SwipeUp,
+                    Text("O player acompanha o dedo", "The player follows your finger"),
+                    Text(
+                        "Puxe a barra para cima e ela cresce até a tela cheia. A capa ocupa o lugar do disco, que agora é uma opção em Aparência.",
+                        "Pull the bar up and it grows to full screen. The cover takes the place of the record, which is now an option in Appearance.",
+                    ),
+                ),
+                Item(
+                    Icons.Rounded.Lyrics,
+                    Text("Tempo e letra mais claros", "Clearer time and lyrics"),
+                    Text(
+                        "O tempo aparece acima do dedo enquanto você arrasta a barra, e a letra acende só o verso atual.",
+                        "The time shows above your finger while you drag the bar, and only the current lyric line lights up.",
+                    ),
+                ),
+                Item(
+                    Icons.Rounded.Check,
+                    Text("Avisos e erros que ajudam", "Notices and errors that help"),
+                    Text(
+                        "A confirmação aparece no próprio botão, e os erros dizem o que aconteceu e o que fazer.",
+                        "Buttons confirm the action themselves, and errors say what happened and what to do.",
+                    ),
+                ),
+            ),
+            more = listOf(
+                Text("Gênero e ano aparecem nas páginas quando a biblioteca tem essa informação.", "Genre and year show on pages when the library has them."),
+                Text("O nome e o botão Tocar ficam no alto enquanto você rola a lista.", "The name and the Play button stay at the top as you scroll."),
+                Text("O Início ficou sem a saudação.", "Home no longer has a greeting."),
+            ),
+        ),
         Release(
             "2.7.2",
             main = listOf(
@@ -340,7 +386,7 @@ internal fun NewsCard(shown: List<News.Release>, open: (String) -> Unit, modifie
         modifier
             .widthIn(max = 560.dp)
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(Lumen.dimens.radiusLg))
             .background(c.card)
             .padding(24.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
@@ -352,7 +398,7 @@ internal fun NewsCard(shown: List<News.Release>, open: (String) -> Unit, modifie
         )
         Column(
             Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(18.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             shown.forEachIndexed { i, release ->
                 if (i > 0) Text(stringResource(R.string.help_version, release.version), style = LumenText.section)
@@ -376,10 +422,10 @@ internal fun NewsCard(shown: List<News.Release>, open: (String) -> Unit, modifie
 
 @Composable
 private fun NewsRow(item: News.Item, pt: Boolean, onTry: (String) -> Unit) =
-    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         val c = Lumen.colors
         Icon(item.icon, null, tint = c.muted, modifier = Modifier.size(24.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(item.title.of(pt), style = LumenText.body.copy(fontWeight = FontWeight.SemiBold))
             Text(item.text.of(pt), style = LumenText.small)
             item.route?.let { route ->

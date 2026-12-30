@@ -199,7 +199,7 @@ internal fun RemotePlayer(s: RemoteStateDto, readAt: Long, send: (String, JsonOb
             tint = if (s.repeat > 0) c.accentText else c.muted,
         ) { send("repeat") { put("mode", (s.repeat + 1) % 3) } }
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(Icons.AutoMirrored.Rounded.VolumeUp, null, tint = c.muted)
         Box(Modifier.weight(1f)) { Dragged(s.volume, stringResource(R.string.remote_volume)) { send("volume") { put("volume", it) } } }
     }

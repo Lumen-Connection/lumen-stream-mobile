@@ -99,12 +99,12 @@ fun SearchScreen(open: (String) -> Unit) {
     val context = stringResource(R.string.search_results_for, query.trim())
 
     Column(Modifier.fillMaxSize()) {
-        ScreenHeading(stringResource(R.string.nav_search), Modifier.padding(start = margin, top = 10.dp).heightIn(min = 48.dp).wrapContentHeight())
+        ScreenHeading(stringResource(R.string.nav_search), Modifier.padding(start = margin, top = 8.dp).heightIn(min = 48.dp).wrapContentHeight())
         LumenTextField(
             query,
             { query = it },
             stringResource(R.string.search_hint),
-            modifier = Modifier.padding(horizontal = margin, vertical = 10.dp),
+            modifier = Modifier.padding(horizontal = margin, vertical = 8.dp),
             icon = Icons.Rounded.Search,
         )
         when {

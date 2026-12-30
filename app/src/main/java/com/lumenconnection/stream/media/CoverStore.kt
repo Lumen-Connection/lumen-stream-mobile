@@ -50,13 +50,21 @@ object CoverStore {
 
     /** Cor viva da capa, para o destaque que acompanha a música. Nula se não houver. */
     suspend fun accentOf(path: String): Color? = withContext(Dispatchers.IO) {
-        if (!path.startsWith('/')) return@withContext null
+        if (!File(path).isAbsolute) return@withContext null
         // Um punhado de pixels já diz a cor dominante.
         val options = BitmapFactory.Options().apply { inSampleSize = 16 }
         val small = BitmapFactory.decodeFile(path, options) ?: return@withContext null
         val pixels = IntArray(small.width * small.height)
         small.getPixels(pixels, 0, small.width, 0, 0, small.width, small.height)
         vibrant(pixels)
+    }
+
+    /** O menor lado da imagem guardada; zero se não der para ler. */
+    suspend fun sideOf(path: String): Int = withContext(Dispatchers.IO) {
+        if (!File(path).isAbsolute) return@withContext 0
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, bounds)
+        minOf(bounds.outWidth, bounds.outHeight).coerceAtLeast(0)
     }
 
     /** A imagem escolhida, em pé e reduzida, para a pessoa enquadrar. */

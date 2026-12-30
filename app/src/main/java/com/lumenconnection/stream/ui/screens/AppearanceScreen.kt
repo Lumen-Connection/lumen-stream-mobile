@@ -179,7 +179,7 @@ private fun AccentCard(appearance: Appearance, palette: Palette, portuguese: Boo
         Row(
             Modifier.padding(top = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             LumenTextField(
                 custom,
@@ -205,6 +205,16 @@ private fun AccentCard(appearance: Appearance, palette: Palette, portuguese: Boo
             appearance.accentFromCover,
             stringResource(R.string.appearance_accent_cover_hint),
         ) { scope.launch { settings.setAccentFromCover(it) } }
+        SwitchRow(
+            stringResource(R.string.appearance_cover_pages),
+            appearance.coverPages,
+            stringResource(R.string.appearance_cover_pages_hint),
+        ) { scope.launch { settings.setCoverPages(it) } }
+        SwitchRow(
+            stringResource(R.string.appearance_vinyl),
+            appearance.vinyl,
+            stringResource(R.string.appearance_vinyl_hint),
+        ) { scope.launch { settings.setVinyl(it) } }
     }
 }
 
@@ -274,8 +284,8 @@ private fun PaletteCard(palette: Palette, name: String, selected: Boolean, onCli
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Box(Modifier.size(26.dp).clip(RoundedCornerShape(6.dp)).background(preview.accent))
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Box(Modifier.size(26.dp).clip(RoundedCornerShape(8.dp)).background(preview.accent))
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Box(Modifier.fillMaxWidth(0.85f).height(5.dp).clip(CircleShape).background(preview.text))
                 Box(Modifier.fillMaxWidth(0.55f).height(4.dp).clip(CircleShape).background(preview.muted))
             }

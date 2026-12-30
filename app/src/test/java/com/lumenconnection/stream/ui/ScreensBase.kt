@@ -113,11 +113,14 @@ abstract class ScreensBase {
         Unit
     }
 
+    /** A primeira é grande, como a de um disco de verdade; as outras, do tamanho das do YouTube. */
     protected fun cover(from: Long, to: Long, i: Int): ByteArray {
-        val bitmap = Bitmap.createBitmap(300, 300, Bitmap.Config.ARGB_8888)
+        val side = if (i == 0) 600 else 300
+        val bitmap = Bitmap.createBitmap(side, side, Bitmap.Config.ARGB_8888)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.shader = LinearGradient(0f, 0f, 300f, 300f, from.toInt(), to.toInt(), Shader.TileMode.CLAMP)
         Canvas(bitmap).apply {
+            scale(side / 300f, side / 300f)
             drawRect(0f, 0f, 300f, 300f, paint)
             paint.shader = null
             paint.color = 0x55FFFFFF
